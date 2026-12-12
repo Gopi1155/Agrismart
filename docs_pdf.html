@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AgriSmart - Complete Project Documentation</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 1.8cm 1.5cm;
+      @bottom-center {
+        content: "Page " counter(page);
+        font-size: 9pt;
+        color: #64748b;
+      }
+    }
+    
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #0f172a;
+      line-height: 1.6;
+      font-size: 10.5pt;
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+    }
+
+    /* Cover Page */
+    .cover-page {
+      page-break-after: always;
+      height: 90vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      border: 3px solid #10b981;
+      padding: 3rem;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #0b1220 0%, #111c2f 100%);
+      color: #f8fafc;
+      position: relative;
+    }
+
+    .cover-badge {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid #10b981;
+      color: #6ee7b7;
+      padding: 6px 18px;
+      border-radius: 9999px;
+      font-size: 11pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 2rem;
+    }
+
+    .cover-logo {
+      font-size: 64pt;
+      margin-bottom: 1rem;
+    }
+
+    .cover-title {
+      font-size: 38pt;
+      font-weight: 900;
+      letter-spacing: -1px;
+      margin: 0;
+      color: #ffffff;
+    }
+
+    .cover-title span {
+      color: #10b981;
+    }
+
+    .cover-tagline {
+      font-size: 18pt;
+      font-weight: 700;
+      color: #f59e0b;
+      margin-top: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .cover-quote {
+      font-size: 12pt;
+      font-style: italic;
+      color: #94a3b8;
+      max-width: 500px;
+      margin-bottom: 3rem;
+    }
+
+    .cover-meta {
+      border-top: 1px solid #263449;
+      padding-top: 1.5rem;
+      width: 100%;
+      display: flex;
+      justify-content: space-around;
+      font-size: 10pt;
+      color: #94a3b8;
+    }
+
+    .cover-meta strong {
+      color: #f8fafc;
+      display: block;
+      font-size: 11pt;
+    }
+
+    /* Headings */
+    h1 {
+      font-size: 20pt;
+      font-weight: 900;
+      color: #0b1220;
+      border-bottom: 3px solid #10b981;
+      padding-bottom: 8px;
+      margin-top: 2rem;
+      margin-bottom: 1.2rem;
+      page-break-before: always;
+    }
+
+    h1:first-of-type {
+      page-break-before: avoid;
+    }
+
+    h2 {
+      font-size: 14pt;
+      font-weight: 800;
+      color: #064e3b;
+      margin-top: 1.5rem;
+      margin-bottom: 0.8rem;
+      border-left: 4px solid #10b981;
+      padding-left: 10px;
+    }
+
+    h3 {
+      font-size: 12pt;
+      font-weight: 700;
+      color: #1e293b;
+      margin-top: 1.2rem;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Boxes & Panels */
+    .callout {
+      background: #f0fdf4;
+      border-left: 4px solid #10b981;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin: 1rem 0;
+      font-size: 10pt;
+    }
+
+    .callout-warning {
+      background: #fffbeb;
+      border-left: 4px solid #f59e0b;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin: 1rem 0;
+      font-size: 10pt;
+    }
+
+    .tree-box {
+      background: #0b1220;
+      color: #6ee7b7;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 9pt;
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      line-height: 1.45;
+      margin: 1rem 0;
+      border: 1px solid #263449;
+    }
+
+    pre code {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 9pt;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+
+    th {
+      background: #0f172a;
+      color: #ffffff;
+      font-weight: 700;
+      text-align: left;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+    }
+
+    td {
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    /* Roles Grid Representation */
+    .role-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      background: #ffffff;
+      page-break-inside: avoid;
+    }
+
+    .role-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 8.5pt;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .badge-farmer { background: #dcfce7; color: #166534; }
+    .badge-consumer { background: #fef3c7; color: #92400e; }
+    .badge-shop { background: #cffafe; color: #155e75; }
+    .badge-equipment { background: #fef9c3; color: #854d0e; }
+    .badge-service { background: #f3e8ff; color: #6b21a8; }
+    .badge-aqua { background: #ccfbf1; color: #115e59; }
+    .badge-delivery { background: #dbeafe; color: #1e40af; }
+
+    .tag {
+      background: #e2e8f0;
+      color: #334155;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 8pt;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= COVER PAGE ================= -->
+  <div class="cover-page">
+    <div class="cover-badge">AgriSmart Ecosystem 2.0</div>
+    <div class="cover-logo">🌾</div>
+    <h1 class="cover-title">AGRI<span>SMART</span></h1>
+    <div class="cover-tagline">The Future of Intelligent Farming</div>
+    <div class="cover-quote">
+      "Tell AgriSmart what you need. AgriSmart coordinates the right solution."
+    </div>
+    
+    <div class="cover-meta">
+      <div>
+        <strong>System Architecture</strong>
+        Online-Only MERN + TypeScript
+      </div>
+      <div>
+        <strong>Territory Governance</strong>
+        Super Admin + 26 Districts
+      </div>
+      <div>
+        <strong>Mobile Blueprint</strong>
+        Flutter Cross-Platform Ready
+      </div>
+      <div>
+        <strong>Generated Date</strong>
+        October 2026
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TABLE OF CONTENTS ================= -->
+  <h2>Master Table of Contents</h2>
+  <table>
+    <tr><th>Section</th><th>Topic</th><th>Core Highlights</th></tr>
+    <tr><td><strong>1</strong></td><td>Executive Summary</td><td>Online-only core rule, zero unverified peer deals</td></tr>
+    <tr><td><strong>2</strong></td><td>Full Project Directory Tree</td><td>Exact directory structure across backend, frontend, admin</td></tr>
+    <tr><td><strong>3</strong></td><td>Sequential Website Entry Flow</td><td>2s Logo Splash ➔ 13 Indian Languages ➔ 7 Roles Display</td></tr>
+    <tr><td><strong>4</strong></td><td>KYC Document Verification</td><td>Aadhaar/Passbook upload via Multer, pending status</td></tr>
+    <tr><td><strong>5</strong></td><td>Administrative Hierarchy</td><td>Territory-locked District Admins + Super Admin</td></tr>
+    <tr><td><strong>6</strong></td><td>The 7 Specialized Role Portals</td><td>Farmer, Consumer, Shop, Machinery, Services, Aquaculture, Delivery</td></tr>
+    <tr><td><strong>7</strong></td><td>Coordination Request Lifecycle</td><td>SUBMITTED ➔ UNDER_REVIEW ➔ ASSIGNED ➔ COMPLETED</td></tr>
+    <tr><td><strong>8</strong></td><td>Database Models & Schemas</td><td>MongoDB Atlas Collections (User, Request, MandiPrice, Inventory)</td></tr>
+    <tr><td><strong>9</strong></td><td>REST API Endpoint Directory</td><td>Auth, Document Uploads, Territory Filtering, Dispatches</td></tr>
+    <tr><td><strong>10</strong></td><td>Flutter Mobile Conversion Plan</td><td>Step-by-step conversion roadmap for Android & iOS</td></tr>
+    <tr><td><strong>11</strong></td><td>Execution & Local Deployment</td><td>Startup commands, ports, and credentials</td></tr>
+  </table>
+
+  <!-- ================= SECTION 1: EXECUTIVE SUMMARY ================= -->
+  <h1>1. Executive Summary & Core Platform Philosophy</h1>
+  <p>
+    <strong>AgriSmart</strong> is an end-to-end digital agriculture operating system developed to streamline, organize, and accelerate rural commerce across the 26 districts of Andhra Pradesh and nationwide.
+  </p>
+
+  <div class="callout">
+    <strong>Core Operating Rule:</strong> <em>"Tell AgriSmart what you need. AgriSmart coordinates the right solution."</em><br/>
+    Farmers, consumers, and suppliers never deal with unverified middlemen. All requests flow directly through the AgriSmart Central Service Coordination Layer.
+  </div>
+
+  <h3>Key Architectural Principles:</h3>
+  <ul>
+    <li><strong>100% Online-Only Infrastructure:</strong> The system operates exclusively against live MongoDB Atlas Cloud endpoints. There is zero offline stale caching or offline service workers, guaranteeing transaction integrity and real-time mandi prices.</li>
+    <li><strong>Strict KYC Document Verification:</strong> Every user uploading credentials (Aadhaar card, land passbook, trade license, or vehicle registration) is held in <code>PENDING</code> state. Direct login is blocked (<code>403 Forbidden</code>) until approval.</li>
+    <li><strong>26-District Administrative Locking:</strong> District Admins can only see, inspect, and approve users and requests belonging to their appointed district territory. Super Admin holds state-wide oversight.</li>
+    <li><strong>Universal Field Legibility:</strong> All form inputs across every page feature clean white backgrounds (<code>#ffffff</code>) with dark slate text (<code>#0f172a</code>) for field legibility in harsh sunlight.</li>
+  </ul>
+
+  <!-- ================= SECTION 2: DIRECTORY STRUCTURE ================= -->
+  <h1>2. Complete Project Directory Tree</h1>
+  <p>The codebase is organized into a clean, decoupled monorepo containing the Backend API, Farmer/Public Web App, and the Admin Console:</p>
+
+  <div class="tree-box">
+agrismart/
+├── backend/                             # Node.js + Express + MongoDB Server
+│   ├── src/
+│   │   ├── config/                      # Database & Cloud Config
+│   │   │   └── db.js                    # MongoDB Atlas Mongoose Connection
+│   │   ├── controllers/                 # Business Logic & Route Handlers
+│   │   │   ├── adminController.js       # User Verification & Platform Metrics
+│   │   │   ├── authController.js        # Login, Register, Language Sync, KYC
+│   │   │   └── requestController.js     # Territory-Aware Coordination Engine
+│   │   ├── middleware/                  # Request Validation & Auth
+│   │   │   ├── auth.js                  # JWT Token Verification Middleware
+│   │   │   └── upload.js                # Multer Real Document Upload Middleware
+│   │   ├── models/                      # MongoDB Atlas Data Models
+│   │   │   ├── User.js                  # User, Role, KYC Status & District Schema
+│   │   │   ├── Request.js               # Service Request & Lifecycle Schema
+│   │   │   ├── MandiPrice.js            # Daily Market APMC Commodity Rates
+│   │   │   ├── Fertilizer.js            # Input Dealer Stock Catalog
+│   │   │   ├── Equipment.js             # Machinery Fleet & Tariff Registry
+│   │   │   └── Service.js               # Drone, Lab & Harvesting Offerings
+│   │   ├── routes/                      # REST API Endpoints
+│   │   │   ├── authRoutes.js            # /api/auth & /api/auth/upload-doc
+│   │   │   ├── requestRoutes.js         # /api/requests
+│   │   │   ├── adminRoutes.js           # /api/admin
+│   │   │   ├── mandiRoutes.js           # /api/mandi-prices
+│   │   │   ├── fertilizerRoutes.js      # /api/fertilizers
+│   │   │   └── equipmentRoutes.js       # /api/equipment
+│   │   └── server.js                    # Express Entrypoint (Port 5000)
+│   ├── uploads/                         # Real Stored Proof Documents
+│   ├── .env                             # Live Environment Variables
+│   └── package.json                     # Backend Dependencies
+│
+├── frontend/                            # Public & Farmer Web Portal (React 18 + TS + Vite)
+│   ├── src/
+│   │   ├── components/                  # Reusable High-Tech UI Components
+│   │   │   ├── AgriSmartBanner.tsx      # Slogan & Coordination Flow Banner
+│   │   │   ├── BackButton.tsx           # Context-Aware Breadcrumb Navigation
+│   │   │   ├── DistrictSupportWidget.tsx# District Admin Helpline Directory
+│   │   │   ├── Footer.tsx               # Multilingual System Footer
+│   │   │   ├── Navbar.tsx               # Brand Nav, Role Quick-Links, Language Menu
+│   │   │   ├── RouteLanguageSync.tsx    # URL-to-Language Sync Controller
+│   │   │   └── SplashAndLanguageFlow.tsx# 2s Logo Splash & 13-Language Selection
+│   │   ├── context/                     # Global State Providers
+│   │   │   ├── AuthContext.tsx          # JWT Auth, Role & Token Store
+│   │   │   ├── CartContext.tsx          # Fertilizer & Seed Procurement Cart
+│   │   │   └── LanguageContext.tsx      # 13 Indian Languages Engine & Translations
+│   │   ├── pages/                       # 7 Role Portals & Core Views
+│   │   │   ├── Home.tsx                 # Entry Controller & 7 Roles Display
+│   │   │   ├── Login.tsx                # Phone + Password Login with 403 Alert
+│   │   │   ├── Register.tsx             # Role Selection & Real KYC Document Upload
+│   │   │   ├── FarmerDashboard.tsx      # Central Farmer Command Desk
+│   │   │   ├── ConsumerMarket.tsx       # Direct Grain Wholesale Marketplace
+│   │   │   ├── AgriShopPortal.tsx       # Fertilizer & Input Dealer Console
+│   │   │   ├── EquipmentProviderPortal.tsx # Tractor & Machinery Rental Fleet
+│   │   │   ├── ServiceProviderPortal.tsx# Drone Spraying & Soil Testing Hub
+│   │   │   ├── DeliveryPartnerPortal.tsx# Express Rural Transport Desk
+│   │   │   ├── AquacultureDashboard.tsx # Fish & Shrimp Pond Management
+│   │   │   ├── MandiPrices.tsx          # Live APMC Commodity Daily Rates
+│   │   │   ├── Fertilizers.tsx          # Verified Fertilizer Catalog
+│   │   │   ├── Equipment.tsx            # Machinery Rental Catalog
+│   │   │   ├── Services.tsx             # Soil Testing & Drone Services Catalog
+│   │   │   ├── SellCrop.tsx             # Farmer Harvest Listing Submission
+│   │   │   ├── MyRequests.tsx           # Live Ticket Tracking Console
+│   │   │   ├── Profile.tsx              # Farmer & Partner Account Details
+│   │   │   └── ContactUs.tsx            # Support & District Directory
+│   │   ├── types/index.ts               # Universal TypeScript Interfaces
+│   │   ├── index.css                    # Midnight Navy Theme & White Form Styles
+│   │   └── App.tsx                      # Client Router Configuration
+│   ├── index.html                       # AgriSmart Title & Web Manifest
+│   ├── tailwind.config.js               # AgriSmart Theme Extensions
+│   └── package.json                     # Frontend Dependencies (Port 5173)
+│
+└── admin/                               # Admin Governance Console (React 18 + TS + Vite)
+    ├── src/
+    │   ├── context/AuthContext.tsx      # Admin Auth & Territory State
+    │   ├── pages/
+    │   │   ├── AdminLogin.tsx           # Secure Admin Authentication
+    │   │   ├── Dashboard.tsx            # Territory Analytics & Activity Feed
+    │   │   ├── RequestConsole.tsx       # Territory-Locked Dispatch Console
+    │   │   ├── UserManagement.tsx       # KYC Inspection & Document Download
+    │   │   └── Settings.tsx             # Territory & Mandi Rate Overrides
+    │   └── App.tsx                      # Admin Router (Port 5174)
+    └── package.json                     # Admin Dependencies
+  </div>
+
+  <!-- ================= SECTION 3: ENTRY FLOW ================= -->
+  <h1>3. Chronological Website Entry Flow</h1>
+  <p>
+    When users open AgriSmart on their browser or mobile device, they are guided through a sleek 3-stage visual sequence before accessing the role portals:
+  </p>
+
+  <table>
+    <tr><th>Phase</th><th>Component</th><th>Duration / Trigger</th><th>User Experience</th></tr>
+    <tr>
+      <td><strong>Phase 1</strong></td>
+      <td>2-Second Logo Splash</td>
+      <td>2000 milliseconds (Exact timer)</td>
+      <td>
+        • Glowing animated 🌾 emblem with emerald-amber halo<br/>
+        • Brand Name: <strong>AGRISMART</strong> (Platform 2.0)<br/>
+        • Slogan: <em>"AgriSmart: The Future of Intelligent Farming"</em><br/>
+        • Real-time progress bar (0% to 100%) with "Skip" button
+      </td>
+    </tr>
+    <tr>
+      <td><strong>Phase 2</strong></td>
+      <td>Language Selection</td>
+      <td>User Choice (or auto-continue)</td>
+      <td>
+        • Displays the <strong>13 All-India Constitutional Languages</strong><br/>
+        • Interactive cards with native scripts (తెలుగు, हिन्दी, தமிழ், etc.)<br/>
+        • Automatically stored in <code>localStorage</code> and profile<br/>
+        • Prominent <em>"Continue to AgriSmart Roles →"</em> action button
+      </td>
+    </tr>
+    <tr>
+      <td><strong>Phase 3</strong></td>
+      <td>Roles Display</td>
+      <td>Immediate after Language</td>
+      <td>
+        • The 7 AgriSmart Role Portals displayed front-and-center<br/>
+        • High-tech glowing cards with custom role badges<br/>
+        • Top Quick-Bar: Active Language chip + <em>"Change Language"</em> + <em>"Replay Intro"</em>
+      </td>
+    </tr>
+  </table>
+
+  <!-- ================= SECTION 4: KYC VERIFICATION ================= -->
+  <h1>4. Real KYC & Document Verification Governance</h1>
+  <p>
+    To eliminate fraudulent listings and protect farmers, direct account access without administrator approval is strictly prohibited.
+  </p>
+
+  <div class="callout-warning">
+    <strong>Security Guard:</strong> When an unapproved user attempts to log in, the backend immediately terminates the request with <code>HTTP 403 Forbidden</code> and returns: <em>"Your account is pending verification. Please wait for Super Admin or District Admin approval."</em>
+  </div>
+
+  <h3>Document Upload Pipeline:</h3>
+  <ol>
+    <li>User enters registration data and attaches their official document in <code>Register.tsx</code>.</li>
+    <li>File is transmitted via <code>multipart/form-data</code> to <code>POST /api/auth/upload-doc</code>.</li>
+    <li>Multer validates mime-type (PDF, JPG, PNG) and securely saves the file into <code>backend/uploads/</code> with a unique cryptographic timestamp.</li>
+    <li>User record is saved in MongoDB Atlas with <code>verificationStatus: 'PENDING'</code> and <code>documentUrl: '/uploads/...'</code>.</li>
+    <li>Super Admin or the designated District Admin opens <code>UserManagement.tsx</code> in the Admin Console, clicks <em>"Inspect & Download Document"</em>, and clicks <strong>Approve</strong> or <strong>Reject</strong>.</li>
+    <li>Upon approval, the user's status updates to <code>APPROVED</code>, granting instant login access.</li>
+  </ol>
+
+  <!-- ================= SECTION 5: ADMIN HIERARCHY ================= -->
+  <h1>5. Administrative Hierarchy (Super Admin & 26 Districts)</h1>
+  <p>
+    AgriSmart enforces granular territorial partitioning across all 26 official districts of Andhra Pradesh:
+  </p>
+
+  <table>
+    <tr><th>Role</th><th>Territory Scope</th><th>Permissions</th></tr>
+    <tr>
+      <td><strong>Super Admin</strong></td>
+      <td>All 26 Districts (Statewide)</td>
+      <td>
+        • Unlocked district selector covering all 26 districts<br/>
+        • Final authority to approve/reject any user in the state<br/>
+        • Can reassign service tickets across district borders<br/>
+        • Statewide analytics and Mandi benchmark administration
+      </td>
+    </tr>
+    <tr>
+      <td><strong>District Admin</strong></td>
+      <td>Single Appointed District (e.g. Guntur)</td>
+      <td>
+        • Strictly territory-locked to <code>managedDistrict</code><br/>
+        • Can only inspect and verify users registered in their district<br/>
+        • Can only coordinate, assign, and track district requests<br/>
+        • Zero visibility or modification rights over other districts
+      </td>
+    </tr>
+  </table>
+
+  <!-- ================= SECTION 6: 7 ROLE PORTALS ================= -->
+  <h1>6. The 7 Specialized Role Portals & Workflows</h1>
+
+  <div class="role-card">
+    <span class="role-badge badge-farmer">🌾 1. FARMER PORTAL</span>
+    <p><strong>Primary URL:</strong> <code>/farmer-dashboard</code> | <strong>Focus:</strong> Farming Command & Mandi Desk</p>
+    <ul>
+      <li><strong>Mandi Rates:</strong> Live prices across Paddy, Cotton, Mirchi, Maize, Turmeric, Pulses.</li>
+      <li><strong>Input Procurement:</strong> Request fertilizers, hybrid seeds, and pesticides from verified local shops.</li>
+      <li><strong>Machinery Rentals:</strong> Book tractors, harvesters, rotavators, and sprayers.</li>
+      <li><strong>Crop Selling:</strong> Submit harvest quantities and target rates for direct procurement.</li>
+    </ul>
+  </div>
+
+  <div class="role-card">
+    <span class="role-badge badge-consumer">🛒 2. CONSUMER MARKET</span>
+    <p><strong>Primary URL:</strong> <code>/consumer-market</code> | <strong>Focus:</strong> Farm-Direct Grain Procurement</p>
+    <ul>
+      <li>Direct wholesale procurement of certified farm produce without broker markups.</li>
+      <li>Quality-grade verification certificates viewable before checkout.</li>
+      <li>Doorstep rural logistics dispatch coordinated through AgriSmart delivery fleet.</li>
+    </ul>
+  </div>
+
+  <div class="role-card">
+    <span class="role-badge badge-shop">🧪 3. AGRI SHOP PORTAL</span>
+    <p><strong>Primary URL:</strong> <code>/agri-shop-portal</code> | <strong>Focus:</strong> Input Inventory & Dealer Fulfillment</p>
+    <ul>
+      <li>Stock management for certified chemical and organic fertilizers (Urea, DAP, Complex NPK, Potash).</li>
+      <li>Receive pre-screened farmer orders assigned directly by the District Administrator.</li>
+      <li>One-click stock dispatch with digital invoice generation.</li>
+    </ul>
+  </div>
+
+  <div class="role-card">
+    <span class="role-badge badge-equipment">🚜 4. EQUIPMENT PROVIDER PORTAL</span>
+    <p><strong>Primary URL:</strong> <code>/equipment-provider-portal</code> | <strong>Focus:</strong> Machinery Fleet & Rentals</p>
+    <ul>
+      <li>Register machinery fleets with horsepower, implement type, and hourly/per-acre tariffs.</li>
+      <li>Accept district rental jobs for field preparation, sowing, spraying, and harvesting.</li>
+      <li>Fleet live status updates and scheduled rental calendars.</li>
+    </ul>
+  </div>
+
+  <div class="role-card">
+    <span class="role-badge badge-service">🛠️ 5. SERVICE PROVIDER PORTAL</span>
+    <p><strong>Primary URL:</strong> <code>/service-provider-portal</code> | <strong>Focus:</strong> Drones, Soil Testing & Labor</p>
+    <ul>
+      <li>Drone aerial spraying operations for pesticide and nano-urea distribution.</li>
+      <li>Soil sampling laboratory tickets with digital NPK & micronutrient report uploads.</li>
+      <li>Skilled farm technician crews for equipment maintenance and drip irrigation setup.</li>
+    </ul>
+  </div>
+
+  <div class="role-card">
+    <span class="role-badge badge-aqua">🐟 6. AQUACULTURE HUB</span>
+    <p><strong>Primary URL:</strong> <code>/aquaculture</code> | <strong>Focus:</strong> Fish & Shrimp Pond Operations</p>
+    <ul>
+      <li>Pond water testing (salinity, pH, dissolved oxygen, ammonia levels).</li>
+      <li>High-protein fish and shrimp feed inventory order desk.</li>
+      <li>Paddlewheel aerator rentals, diesel generator backups, and hatchery seed logistics.</li>
+    </ul>
+  </div>
+
+  <div class="role-card">
+    <span class="role-badge badge-delivery">🚚 7. DELIVERY PARTNER PORTAL</span>
+    <p><strong>Primary URL:</strong> <code>/delivery-partner-portal</code> | <strong>Focus:</strong> Rural Express Logistics</p>
+    <ul>
+      <li>Receive assigned transport tickets (e.g., transporting 50 bags of DAP from shop to village).</li>
+      <li>Update delivery progress in real-time: <code>ASSIGNED</code> ➔ <code>PICKED_UP</code> ➔ <code>IN_TRANSIT</code> ➔ <code>DELIVERED</code>.</li>
+      <li>Proof-of-delivery confirmation upon customer handover.</li>
+    </ul>
+  </div>
+
+  <!-- ================= SECTION 7: REST API ================= -->
+  <h1>7. REST API Directory & Specifications</h1>
+  <p>The backend runs on port <code>5000</code>. All protected routes require a Bearer token in the <code>Authorization</code> header.</p>
+
+  <table>
+    <tr><th>Method</th><th>Endpoint</th><th>Access</th><th>Description</th></tr>
+    <tr><td><code>POST</code></td><td>/api/auth/register</td><td>Public</td><td>Registers user account with KYC details (Status: PENDING)</td></tr>
+    <tr><td><code>POST</code></td><td>/api/auth/upload-doc</td><td>Public</td><td>Uploads proof documents via Multer to backend/uploads/</td></tr>
+    <tr><td><code>POST</code></td><td>/api/auth/login</td><td>Public</td><td>Authenticates mobile & password; blocks unapproved accounts (403)</td></tr>
+    <tr><td><code>GET</code></td><td>/api/auth/me</td><td>User</td><td>Returns current profile, verified status, and saved language</td></tr>
+    <tr><td><code>PUT</code></td><td>/api/auth/language</td><td>User</td><td>Persists regional language preference to MongoDB</td></tr>
+    <tr><td><code>POST</code></td><td>/api/requests</td><td>User</td><td>Submits new requirement (Crop Sale, Fertilizer, Machinery, etc.)</td></tr>
+    <tr><td><code>GET</code></td><td>/api/requests/my</td><td>User</td><td>Retrieves tickets submitted by logged-in user</td></tr>
+    <tr><td><code>GET</code></td><td>/api/requests/assigned</td><td>Partner</td><td>Retrieves tasks assigned to logged-in service/delivery partner</td></tr>
+    <tr><td><code>GET</code></td><td>/api/requests/all</td><td>Admin</td><td>Admin dispatch console (Territory-locked for District Admins)</td></tr>
+    <tr><td><code>PUT</code></td><td>/api/requests/:id/assign</td><td>Admin</td><td>Assigns target provider and delivery driver</td></tr>
+    <tr><td><code>GET</code></td><td>/api/admin/users</td><td>Admin</td><td>Lists users for verification (District-filtered)</td></tr>
+    <tr><td><code>PUT</code></td><td>/api/admin/users/:id/verify</td><td>Admin</td><td>Approves or Rejects user KYC</td></tr>
+    <tr><td><code>GET</code></td><td>/api/mandi-prices</td><td>Public</td><td>Returns live daily APMC market prices across districts</td></tr>
+  </table>
+
+  <!-- ================= SECTION 8: FLUTTER BLUEPRINT ================= -->
+  <h1>8. Flutter Mobile Conversion Blueprint</h1>
+  <p>
+    When you are ready to convert the entire frontend into a native Flutter application for Android and iOS, the existing architecture makes the transition seamless:
+  </p>
+
+  <div class="callout">
+    <strong>Zero Backend Changes Required:</strong> Your Node.js + Express backend remains 100% untouched. Flutter connects directly to the existing endpoints using <code>package:http</code> or <code>package:dio</code>.
+  </div>
+
+  <h3>Flutter Architecture Roadmap:</h3>
+  <ol>
+    <li>
+      <strong>Splash & Language Flow:</strong>
+      Implement <code>SplashScreen.dart</code> with a 2-second <code>Timer(Duration(seconds: 2))</code>, followed by <code>LanguageSelectionScreen.dart</code> presenting the 13 Indian languages.
+    </li>
+    <li>
+      <strong>Camera & Document Upload:</strong>
+      Use <code>image_picker</code> or <code>file_picker</code> in Flutter to capture photos of Aadhaar cards or Pattadar passbooks and upload via <code>http.MultipartRequest</code> to <code>/api/auth/upload-doc</code>.
+    </li>
+    <li>
+      <strong>State Management:</strong>
+      Use <code>Provider</code> or <code>Riverpod</code> to maintain <code>AuthNotifier</code> (storing JWT tokens in <code>flutter_secure_storage</code>) and <code>LanguageNotifier</code>.
+    </li>
+    <li>
+      <strong>Offline Prevention:</strong>
+      Enforce the 100% online rule via <code>connectivity_plus</code>, presenting an alert if internet connection is lost.
+    </li>
+  </ol>
+
+  <!-- ================= SECTION 9: LOCAL RUN INSTRUCTIONS ================= -->
+  <h1>9. Execution & Local Deployment Commands</h1>
+  <p>To run the entire ecosystem locally on Windows:</p>
+
+  <h3>1. Start Backend API Server (Port 5000):</h3>
+  <div class="tree-box">
+cd C:\Users\gopic\.gemini\antigravity\scratch\agrismart\backend
+npm run dev
+# Server connects to MongoDB Atlas: http://localhost:5000/api
+  </div>
+
+  <h3>2. Start Farmer & Public Web Portal (Port 5173):</h3>
+  <div class="tree-box">
+cd C:\Users\gopic\.gemini\antigravity\scratch\agrismart\frontend
+npm run dev
+# Access: http://localhost:5173/
+  </div>
+
+  <h3>3. Start District & Super Admin Console (Port 5174):</h3>
+  <div class="tree-box">
+cd C:\Users\gopic\.gemini\antigravity\scratch\agrismart\admin
+npm run dev
+# Access: http://localhost:5174/
+  </div>
+
+  <br/><br/>
+  <div style="text-align: center; color: #64748b; font-size: 9pt; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+    🌾 AgriSmart: The Future of Intelligent Farming — Master Working Specification Document
+  </div>
+
+</body>
+</html>

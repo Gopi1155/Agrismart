@@ -1,0 +1,33 @@
+# Node dependencies
+node_modules/
+npm-debug.log
+yarn-debug.log
+yarn-error.log
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# User KYC uploads & runtime temp files
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.timestamp-*.mjs
+
+# Production build outputs
+dist/
+build/
+*.tgz
+
+# System & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

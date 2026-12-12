@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='27' cy='24' r='9.5' fill='%232575D6'/><path d='M11 47 C11 71 26 86 47 85 C44 63 28 49 11 47 Z' fill='%23112B54'/><path d='M50 86 C75 84 90 58 88 22 C62 29 49 55 50 86 Z' fill='%232EA44F'/></svg>" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0B1220" />
+    <title>AgriSmart 2.0: The Future of Intelligent Farming</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  </head>
+  <body class="bg-mesh-canvas text-agri-text font-sans antialiased min-h-screen">
+    <div id="root"></div>
+
+    <!-- Persistent All-India Full-Page Google Translate Engine (Active in DOM off-screen) -->
+    <div id="google_translate_element" style="position:absolute; left:-9999px; top:-9999px; width:1px; height:1px; overflow:hidden; opacity:0.01; pointer-events:none;"></div>
+    <script type="text/javascript">
+      function googleTranslateElementInit() {
+        try {
+          if (window.google && window.google.translate) {
+            new window.google.translate.TranslateElement({
+              pageLanguage: 'en',
+              includedLanguages: 'en,hi,te,ta,kn,ml,mr,bn,gu,pa,or,as,ur',
+              autoDisplay: false
+            }, 'google_translate_element');
+
+            var savedLang = localStorage.getItem('agrismart_lang');
+            if (savedLang && savedLang !== 'en') {
+              document.cookie = "googtrans=/en/" + savedLang + "; path=/;";
+              setTimeout(function() {
+                var select = document.querySelector('.goog-te-combo');
+                if (select && select.value !== savedLang) {
+                  select.value = savedLang;
+                  select.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+              }, 250);
+            }
+          }
+        } catch (e) {
+          console.warn('Translate element init warning:', e);
+        }
+      }
+    </script>
+    <script type="text/javascript" src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
