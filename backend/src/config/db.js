@@ -46,7 +46,8 @@ let memoryStore = {
   districtServices: [],
   locations: [],
   cropListings: [],
-  auditLogs: []
+  auditLogs: [],
+  whatsappLogs: []
 };
 
 let currentConnectedUri = null;

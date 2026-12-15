@@ -29,6 +29,12 @@ const UserManagement: React.FC = () => {
   const [createAdminLoading, setCreateAdminLoading] = useState(false);
   const [createAdminError, setCreateAdminError] = useState('');
   const [createAdminSuccess, setCreateAdminSuccess] = useState('');
+  const [approvalBanner, setApprovalBanner] = useState<{
+    text: string;
+    deepLink?: string;
+    provider?: string;
+    phone?: string;
+  } | null>(null);
 
   useEffect(() => {
     const raw = localStorage.getItem('agrismart_user');
@@ -204,6 +210,12 @@ const UserManagement: React.FC = () => {
       if (data.success) {
         setRejectModalUser(null);
         setRejectionReasonInput('');
+        setApprovalBanner({
+          text: `${data.message}${data.whatsappDelivery?.provider === 'sandbox_preview' ? ' • Click "Start WhatsApp Chat" to send directly on phone if Meta/Twilio keys are not added yet.' : ''}`,
+          deepLink: data.whatsappDelivery?.deepLink || '',
+          provider: data.whatsappDelivery?.provider || '',
+          phone: data.whatsappDelivery?.to || data.data?.phone || ''
+        });
         fetchUsers();
       }
     } catch (e) {
@@ -291,6 +303,36 @@ const UserManagement: React.FC = () => {
           </button>
         )}
       </div>
+
+      {/* Approval + WhatsApp Conversation Starter Banner */}
+      {approvalBanner && (
+        <div className="bg-emerald-950/70 border border-emerald-500/50 text-emerald-100 p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs shadow-lg">
+          <div className="flex items-center space-x-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{approvalBanner.text}</span>
+          </div>
+          <div className="flex items-center space-x-2 shrink-0">
+            {approvalBanner.deepLink && (
+              <a
+                href={approvalBanner.deepLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl flex items-center space-x-1.5 shadow transition"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Start WhatsApp Chat ({approvalBanner.phone})</span>
+              </a>
+            )}
+            <button
+              onClick={() => setApprovalBanner(null)}
+              className="p-1.5 text-slate-400 hover:text-white"
+              title="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700 flex flex-col md:flex-row justify-between items-center gap-3">

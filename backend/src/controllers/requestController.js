@@ -3,12 +3,19 @@ const Request = require('../models/Request');
 const User = require('../models/User');
 const { Notification, AuditLog } = require('../models/NotificationAudit');
 const { memoryStore } = require('../config/db');
+const {
+  notifyUserWithTemplate,
+  notifyConsumersAboutFarmerProduct,
+  notifyFarmerAboutConsumerView,
+  notifyDistrictProvidersOnRequest
+} = require('../utils/whatsappService');
 
 // Helper for fast DB timeouts to prevent 10000ms buffers
-const withDbTimeout = (promise, ms = 500) => {
+const withDbTimeout = (promise, ms = 5000) => {
+  const effectiveMs = Math.max(ms || 5000, 5000);
   let timeoutId;
   const timeoutPromise = new Promise((_, reject) => {
-    timeoutId = setTimeout(() => reject(new Error('DB operation timeout')), ms);
+    timeoutId = setTimeout(() => reject(new Error('DB operation timeout')), effectiveMs);
   });
   return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeoutId));
 };
@@ -195,6 +202,44 @@ exports.createRequest = async (req, res) => {
       metadata: { requestType, district: requestLocation.district },
       timestamp: new Date()
     });
+
+    // Notify requester on WhatsApp in their selected language & district
+    notifyUserWithTemplate({
+      userId: req.user.id,
+      eventType: 'REQUEST_CREATED',
+      templateKey: 'reqAlertCreated',
+      vars: {
+        reqId: requestId,
+        category: requestType.replace(/_/g, ' '),
+        district: requestLocation.district || 'India'
+      }
+    }).catch(() => {});
+
+    // When a Farmer lists a produce item in Farmer Sell Dashboard, alert Consumers via WhatsApp & report reach to Farmer
+    if (matchesType(requestType, 'CROP_SELLING')) {
+      const crop = cropDetails || {};
+      const productName = crop.cropName || (Array.isArray(items) && items[0]?.title) || 'Fresh Farm Produce';
+      const qtyLabel = crop.quantity ? `${crop.quantity} ${crop.unit || 'Quintal'}${crop.grade ? ` • ${crop.grade}` : ''}` : 'Available';
+      notifyConsumersAboutFarmerProduct({
+        product: productName,
+        qty: qtyLabel,
+        price: crop.expectedPrice || totalAmount || 0,
+        district: requestLocation.district || req.user.district || 'India',
+        state: requestLocation.state || req.user.state || '',
+        farmerName: req.user.name || 'AgriSmart Farmer',
+        farmerId: req.user.id,
+        requestId
+      }).catch(() => {});
+    } else {
+      // Alert matching local district Providers (Agri Shop, Equipment, Service, Delivery) on WhatsApp
+      notifyDistrictProvidersOnRequest({
+        requestType,
+        requestId,
+        district: requestLocation.district || req.user.district || 'India',
+        state: requestLocation.state || req.user.state || '',
+        customerName: req.user.name || 'AgriSmart Member'
+      }).catch(() => {});
+    }
 
     return res.status(201).json({
       success: true,
@@ -438,7 +483,133 @@ exports.updateRequestStatus = async (req, res) => {
       }
     }
 
+    // Send localized WhatsApp status updates to Requester, Assigned Provider, and Assigned Delivery Partner
+    const reqNum = request.requestId || request._id;
+    const statusText = status || request.status;
+    const reqDistrict = request.location?.district || 'India';
+    if (request.requesterId) {
+      notifyUserWithTemplate({
+        userId: request.requesterId,
+        eventType: 'REQUEST_STATUS_UPDATE',
+        templateKey: 'reqAlertUpdate',
+        vars: { reqId: reqNum, district: reqDistrict, status: statusText },
+        extraLines: [
+          request.assignedProviderName ? `Partner: ${request.assignedProviderName}` : '',
+          request.assignedDeliveryPartnerName ? `Delivery: ${request.assignedDeliveryPartnerName}` : '',
+          note || ''
+        ]
+      }).catch(() => {});
+    }
+    if (assignedProviderId && String(assignedProviderId) !== String(req.user.id)) {
+      notifyUserWithTemplate({
+        userId: assignedProviderId,
+        eventType: 'PROVIDER_JOB_ASSIGNED',
+        templateKey: 'jobAssigned',
+        vars: { reqId: reqNum, customer: request.requesterName || 'Member', district: reqDistrict }
+      }).catch(() => {});
+    }
+    if (assignedDeliveryPartnerId && String(assignedDeliveryPartnerId) !== String(req.user.id)) {
+      notifyUserWithTemplate({
+        userId: assignedDeliveryPartnerId,
+        eventType: 'DELIVERY_ASSIGNED',
+        templateKey: 'deliveryAssigned',
+        vars: { reqId: reqNum, district: reqDistrict }
+      }).catch(() => {});
+    }
+
     return res.json({ success: true, message: 'Request updated successfully', data: request });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Get available Farmer Sell Dashboard produce listings for Consumers
+// @route   GET /api/requests/available-crops
+// @access  Public
+exports.getAvailableFarmerProducts = async (req, res) => {
+  try {
+    let dbCrops = [];
+    if (mongoose.connection.readyState === 1) {
+      try {
+        dbCrops = await withDbTimeout(
+          Request.find({
+            requestType: { $in: ['CROP_SELLING', 'CROP_SALE'] },
+            status: { $nin: ['CANCELLED', 'REJECTED'] }
+          })
+            .sort({ createdAt: -1 })
+            .limit(30)
+            .lean(),
+          5000
+        );
+      } catch (e) {
+        dbCrops = [];
+      }
+    }
+
+    const memCrops = (memoryStore.requests || []).filter(
+      (r) =>
+        matchesType(r.requestType, 'CROP_SELLING') &&
+        !['CANCELLED', 'REJECTED'].includes(String(r.status || '').toUpperCase())
+    );
+
+    const seen = new Set();
+    const combined = [];
+    for (const item of [...memCrops, ...dbCrops]) {
+      const key = item.requestId || String(item._id);
+      if (!seen.has(key)) {
+        seen.add(key);
+        combined.push(item);
+      }
+    }
+
+    combined.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+    return res.json({ success: true, count: combined.length, data: combined });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Record Consumer product view & notify Farmer on WhatsApp
+// @route   POST /api/requests/crop-view/:id
+// @access  Private
+exports.trackFarmerProductView = async (req, res) => {
+  try {
+    const idParam = req.params.id;
+    let listing = null;
+
+    if (mongoose.connection.readyState === 1) {
+      try {
+        listing = await withDbTimeout(
+          Request.findOne({
+            $or: [
+              { requestId: idParam },
+              ...(mongoose.isValidObjectId(idParam) ? [{ _id: idParam }] : [])
+            ]
+          }).lean(),
+          5000
+        );
+      } catch (e) {
+        listing = null;
+      }
+    }
+
+    if (!listing) {
+      listing = (memoryStore.requests || []).find(
+        (r) => String(r._id) === String(idParam) || String(r.requestId) === String(idParam)
+      );
+    }
+
+    if (!listing) {
+      return res.status(404).json({ success: false, message: 'Product listing not found' });
+    }
+
+    const result = await notifyFarmerAboutConsumerView({ listing, consumer: req.user });
+    return res.json({
+      success: true,
+      views: result.views,
+      notifiedFarmer: result.notified
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }

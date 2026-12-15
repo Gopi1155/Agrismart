@@ -24,6 +24,18 @@ const ConsumerMarket: React.FC = () => {
   const [address, setAddress] = useState('');
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [availableCrops, setAvailableCrops] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch('/api/requests/available-crops')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.data)) {
+          setAvailableCrops(data.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,6 +105,85 @@ const ConsumerMarket: React.FC = () => {
 
       <AgriSmartBanner />
 
+      {availableCrops.length > 0 && (
+        <div className="bg-white p-6 rounded-3xl border border-emerald-200 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-emerald-100 pb-2">
+            <h3 className="font-extrabold text-emerald-900 uppercase tracking-wider text-sm flex items-center gap-2">
+              <ShoppingBag className="w-4 h-4 text-emerald-600" />
+              <span>Available Farmer Produce Now ({availableCrops.length})</span>
+            </h3>
+            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+              Direct from Farmer Sell Desk
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {availableCrops.map((item) => {
+              const cd = item.cropDetails || {};
+              const name = cd.cropName || item.items?.[0]?.title || 'Farm Produce';
+              return (
+                <div
+                  key={item._id || item.requestId}
+                  className="bg-emerald-50/50 border border-emerald-200/80 rounded-2xl p-4 flex flex-col justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-slate-900 text-sm">{name}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
+                        {item.status}
+                      </span>
+                    </div>
+                    <p className="text-slate-600 mt-1">
+                      Qty: <strong>{cd.quantity || 1} {cd.unit || 'Quintal'}</strong>{cd.grade ? ` • ${cd.grade}` : ''}
+                    </p>
+                    <p className="text-emerald-800 font-extrabold mt-0.5">
+                      Price: ₹{cd.expectedPrice || item.totalAmount || 45}
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Farmer: {item.requesterName || 'Verified Farmer'} • {item.location?.district || 'India'}
+                    </p>
+                    {cd.harvestDate && (
+                      <p className="text-[11px] text-slate-500">Harvest: {cd.harvestDate}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCrop(name);
+                      setQuantity(String(cd.quantity || 10));
+                      setUnit(cd.unit || 'kg');
+                      const token = localStorage.getItem('agrismart_token');
+                      if (token) {
+                        fetch(`/api/requests/crop-view/${encodeURIComponent(item._id || item.requestId)}`, {
+                          method: 'POST',
+                          headers: { Authorization: `Bearer ${token}` }
+                        })
+                          .then((r) => r.json())
+                          .then((resData) => {
+                            if (resData.success && typeof resData.views === 'number') {
+                              setAvailableCrops((prev) =>
+                                prev.map((p) =>
+                                  (p._id || p.requestId) === (item._id || item.requestId)
+                                    ? { ...p, viewedByConsumerIds: Array(resData.views).fill('viewed') }
+                                    : p
+                                )
+                              );
+                            }
+                          })
+                          .catch(() => {});
+                      }
+                    }}
+                    className="mt-1 w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2 rounded-xl transition cursor-pointer"
+                  >
+                    Order / Check Details {item.viewedByConsumerIds?.length ? `(${item.viewedByConsumerIds.length} viewed)` : ''}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="bg-white p-6 sm:p-8 rounded-3xl border border-agri-100 shadow-sm space-y-4">
         <h3 className="font-extrabold text-gray-900 uppercase tracking-wider text-sm border-b pb-2">{t('create_order')}</h3>
 
@@ -108,6 +199,9 @@ const ConsumerMarket: React.FC = () => {
               <label className="block font-bold text-gray-700 mb-1">{t('farm_commodity')} *</label>
               <select required value={crop} onChange={e => { setCrop(e.target.value); setFormError(''); }} className="w-full bg-agri-bg border border-agri-200 rounded-xl p-2.5">
                 <option value="">-- Select Commodity --</option>
+                {Array.from(new Set(availableCrops.map(c => c.cropDetails?.cropName).filter(Boolean))).map((cname: any) => (
+                  <option key={cname} value={cname}>{cname} (Farmer Available)</option>
+                ))}
                 <option value="Fresh Organic BPT Paddy Rice">Fresh Organic BPT Paddy Rice</option>
                 <option value="Guntur Red Chilli (Powder/Whole)">Guntur Red Chilli (Whole/Powder)</option>
                 <option value="Fresh Farm Black Gram">Fresh Farm Black Gram (Urad)</option>

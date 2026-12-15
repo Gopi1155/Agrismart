@@ -3,11 +3,13 @@ const Payment = require('../models/Payment');
 const Request = require('../models/Request');
 const { Notification, AuditLog } = require('../models/NotificationAudit');
 const { memoryStore } = require('../config/db');
+const { notifyUserWithTemplate } = require('../utils/whatsappService');
 
-const withDbTimeout = (promise, ms = 500) => {
+const withDbTimeout = (promise, ms = 5000) => {
+  const effectiveMs = Math.max(ms || 5000, 5000);
   let timeoutId;
   const timeoutPromise = new Promise((_, reject) => {
-    timeoutId = setTimeout(() => reject(new Error('DB operation timeout')), ms);
+    timeoutId = setTimeout(() => reject(new Error('DB operation timeout')), effectiveMs);
   });
   return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeoutId));
 };
@@ -111,9 +113,22 @@ exports.createPayment = async (req, res) => {
 
     if (mongoose.connection.readyState === 1 && typeof request.save === 'function') {
       try {
-        await withDbTimeout(request.save(), 500);
+        await withDbTimeout(request.save(), 5000);
       } catch (e) {}
     }
+
+    notifyUserWithTemplate({
+      userId: req.user.id,
+      eventType: 'PAYMENT_RECEIPT',
+      templateKey: 'paymentAlert',
+      vars: {
+        reqId: request.requestId,
+        amount,
+        method: paymentMethod,
+        status,
+        ref: payment.transactionReference
+      }
+    }).catch(() => {});
 
     return res.status(201).json({
       success: true,

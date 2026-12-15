@@ -4,11 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { UserRole } from '../types';
 import { getRoleBgImage } from '../utils/roleMedia';
+import { ALL_INDIA_STATES } from '../utils/indiaTerritories';
 import { ShieldCheck, MapPin, AlertCircle, CheckCircle2, UserCheck, Upload, FileCheck, Eye, EyeOff } from 'lucide-react';
 
 const Register: React.FC = () => {
   const { login } = useAuth();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -142,8 +143,8 @@ const Register: React.FC = () => {
     e.preventDefault();
     setError('');
 
-    if (!name.trim() || !phone.trim() || !selectedState || !selectedDistrict) {
-      setError('Please enter Full Name, Phone Number, State, and District before registering.');
+    if (!name.trim() || !phone.trim() || !selectedState.trim() || !selectedDistrict.trim()) {
+      setError('Please enter Full Name, Mobile Number, and select your State and District before registering.');
       return;
     }
 
@@ -188,6 +189,9 @@ const Register: React.FC = () => {
       const payload = {
         name,
         phone,
+        whatsappNumber: phone.trim(),
+        whatsappOptIn: true,
+        preferredLanguage: language,
         password,
         role,
         state: selectedState,
@@ -216,10 +220,14 @@ const Register: React.FC = () => {
         throw new Error(data.message || 'Registration failed');
       }
 
-      // Directly log in and proceed to the role dashboard
-      if (data.token) {
-        login(data.token, data.user);
+      // Mandatory Admin Approval Gate: Never log in directly when PENDING or missing token
+      const status = data.verificationStatus || data.user?.verificationStatus || 'PENDING';
+      if (!data.token || status !== 'APPROVED') {
+        navigate(`/login?role=${encodeURIComponent(role)}&pending=true&phone=${encodeURIComponent(phone)}`);
+        return;
       }
+
+      login(data.token, data.user);
 
       const userRole = data.user?.role || role;
       if (userRole === 'FARMER') {
@@ -236,8 +244,6 @@ const Register: React.FC = () => {
         navigate('/delivery-partner-portal');
       } else if (userRole === 'AQUACULTURE_PROVIDER' || userRole === 'AQUACULTURE') {
         navigate('/aquaculture');
-      } else if (data.user?.verificationStatus === 'PENDING' || data.verificationStatus === 'PENDING') {
-        navigate(`/login?pending=true&phone=${encodeURIComponent(phone)}`);
       } else {
         navigate('/');
       }
@@ -250,6 +256,13 @@ const Register: React.FC = () => {
 
   const roleMeta = getRoleHeader(role);
   const roleBgImage = getRoleBgImage(role);
+  const stateOptions = Array.from(new Set([...ALL_INDIA_STATES.map(s => s.state), ...states]));
+  const matchedStateObj = ALL_INDIA_STATES.find(
+    s => s.state.toLowerCase() === selectedState.trim().toLowerCase()
+  );
+  const districtOptions = Array.from(
+    new Set([...(matchedStateObj?.districts || []), ...districts])
+  );
   const glassInputCls =
     'glass-field w-full bg-white/15 border border-white/30 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-200/75 focus:bg-white/20 focus:outline-none focus:ring-2 focus:ring-[#22C55E] focus:border-[#22C55E] backdrop-blur-sm transition';
   const glassCompactInputCls =
@@ -405,26 +418,38 @@ const Register: React.FC = () => {
               
               <div>
                 <label className="block text-[11px] font-semibold text-slate-200 mb-1">{t('state')} *</label>
-                <input
-                  type="text"
+                <select
                   required
                   value={selectedState}
-                  onChange={e => setSelectedState(e.target.value)}
-                  placeholder="e.g. Andhra Pradesh"
-                  className={glassCompactInputCls}
-                />
+                  onChange={e => {
+                    setSelectedState(e.target.value);
+                    setSelectedDistrict('');
+                  }}
+                  className={`${glassCompactInputCls} cursor-pointer`}
+                >
+                  <option value="" className="bg-slate-900 text-slate-300">-- Select State --</option>
+                  {stateOptions.map(st => (
+                    <option key={st} value={st} className="bg-slate-900 text-white">{st}</option>
+                  ))}
+                </select>
               </div>
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-200 mb-1">{t('district')} *</label>
-                <input
-                  type="text"
+                <select
                   required
+                  disabled={!selectedState}
                   value={selectedDistrict}
                   onChange={e => setSelectedDistrict(e.target.value)}
-                  placeholder="e.g. Guntur"
-                  className={glassCompactInputCls}
-                />
+                  className={`${glassCompactInputCls} cursor-pointer disabled:opacity-60`}
+                >
+                  <option value="" className="bg-slate-900 text-slate-300">
+                    {selectedState ? '-- Select District --' : 'Select State first'}
+                  </option>
+                  {districtOptions.map(dist => (
+                    <option key={dist} value={dist} className="bg-slate-900 text-white">{dist}</option>
+                  ))}
+                </select>
               </div>
 
               <div>

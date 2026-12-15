@@ -33,6 +33,8 @@ export interface User {
   verificationStatus: VerificationStatus;
   verificationDoc?: string;
   rejectionReason?: string;
+  whatsappNumber?: string;
+  whatsappOptIn?: boolean;
   preferredLanguage?: string;
 }
 

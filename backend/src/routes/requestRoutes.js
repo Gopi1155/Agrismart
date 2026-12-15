@@ -4,12 +4,17 @@ const {
   createRequest,
   getRequests,
   getRequestById,
-  updateRequestStatus
+  updateRequestStatus,
+  getAvailableFarmerProducts,
+  trackFarmerProductView
 } = require('../controllers/requestController');
 const { protect } = require('../middleware/auth');
 
+router.get('/available-crops', getAvailableFarmerProducts);
+
 router.use(protect);
 
+router.post('/crop-view/:id', trackFarmerProductView);
 router.post('/', createRequest);
 router.get('/', getRequests);
 router.get('/:id', getRequestById);

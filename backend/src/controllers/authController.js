@@ -6,6 +6,23 @@ const path = require('path');
 const dotenv = require('dotenv');
 const User = require('../models/User');
 const { memoryStore } = require('../config/db');
+const { sendWelcomeWhatsApp, buildRoleWelcomeMessage, normalizePhone10, notifyUserWithTemplate } = require('../utils/whatsappService');
+
+const isMandiOptInRole = (role = '') =>
+  ['FARMER', 'AQUACULTURE', 'AQUACULTURE_PROVIDER'].includes(String(role || '').toUpperCase());
+
+const rolesMatch = (registeredRole = '', requestedRole = '') => {
+  const reg = String(registeredRole || '').toUpperCase();
+  const reqR = String(requestedRole || '').toUpperCase();
+  if (!reqR || reg === reqR) return true;
+  if (
+    ['AQUACULTURE', 'AQUACULTURE_PROVIDER'].includes(reg) &&
+    ['AQUACULTURE', 'AQUACULTURE_PROVIDER'].includes(reqR)
+  ) {
+    return true;
+  }
+  return false;
+};
 
 const getLiveEnv = () => {
   try {
@@ -78,6 +95,8 @@ exports.register = async (req, res) => {
       vehicleNumber,
       drivingLicenseNumber,
       verificationDoc,
+      whatsappNumber,
+      whatsappOptIn,
       preferredLanguage
     } = req.body;
 
@@ -96,22 +115,30 @@ exports.register = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Instant onboarding: verified upon registration so dashboard displays immediately
-    const verificationStatus = 'APPROVED';
+    const cleanPhone = String(phone).trim();
+    const p10 = normalizePhone10(cleanPhone);
+
+    // Mandatory Admin Approval Gate: all public registrations start as PENDING until Admin approves
+    const verificationStatus = 'PENDING';
     const docName = verificationDoc || (role !== 'CONSUMER' ? `${role}_Document_${Date.now()}.pdf` : '');
+    const promptPending = isMandiOptInRole(role);
 
     let user = null;
 
     if (mongoose.connection.readyState === 1) {
       try {
-        const existingUser = await withDbTimeout(User.findOne({ phone }), 500);
+        const phoneQuery = p10 ? { $or: [{ phone: cleanPhone }, { phone: new RegExp(`${p10}$`) }] } : { phone: cleanPhone };
+        const existingUser = await withDbTimeout(User.findOne(phoneQuery), 5000);
         if (existingUser) {
-          return res.status(400).json({ success: false, message: 'User with this phone number already exists' });
+          return res.status(400).json({
+            success: false,
+            message: `This mobile number is already registered as ${existingUser.role}. One mobile number can only be registered for one role.`
+          });
         }
 
         user = await withDbTimeout(User.create({
           name,
-          phone,
+          phone: cleanPhone,
           password: hashedPassword,
           role,
           state,
@@ -129,8 +156,13 @@ exports.register = async (req, res) => {
           drivingLicenseNumber: drivingLicenseNumber || '',
           verificationStatus,
           verificationDoc: docName,
+          whatsappNumber: (whatsappNumber || cleanPhone).trim(),
+          whatsappOptIn: whatsappOptIn !== undefined ? Boolean(whatsappOptIn) : true,
+          dailyMandiSubscribed: false,
+          dailyMandiPromptPending: promptPending,
+          lastLoginAt: new Date(),
           preferredLanguage: preferredLanguage || 'en'
-        }), 500);
+        }), 5000);
 
         // Create role profile
         if (role === 'FARMER') {
@@ -152,15 +184,20 @@ exports.register = async (req, res) => {
 
     if (!user) {
       // MemoryStore fallback mode
-      const existingMemUser = memoryStore.users.find(u => u.phone === phone);
+      const existingMemUser = memoryStore.users.find(
+        u => u.phone === cleanPhone || (p10 && normalizePhone10(u.phone) === p10)
+      );
       if (existingMemUser) {
-        return res.status(400).json({ success: false, message: 'User with this phone number already exists' });
+        return res.status(400).json({
+          success: false,
+          message: `This mobile number is already registered as ${existingMemUser.role}. One mobile number can only be registered for one role.`
+        });
       }
 
       user = {
         _id: `mem_usr_${Date.now()}`,
         name,
-        phone,
+        phone: cleanPhone,
         password: hashedPassword,
         role,
         state,
@@ -178,6 +215,11 @@ exports.register = async (req, res) => {
         drivingLicenseNumber: drivingLicenseNumber || '',
         verificationStatus,
         verificationDoc: docName,
+        whatsappNumber: (whatsappNumber || cleanPhone).trim(),
+        whatsappOptIn: whatsappOptIn !== undefined ? Boolean(whatsappOptIn) : true,
+        dailyMandiSubscribed: false,
+        dailyMandiPromptPending: promptPending,
+        lastLoginAt: new Date(),
         preferredLanguage: preferredLanguage || 'en',
         rejectionReason: ''
       };
@@ -187,13 +229,28 @@ exports.register = async (req, res) => {
 
     const token = generateToken(user);
 
+    // Send registration-pending confirmation on WhatsApp; full active welcome fires upon Admin approval
+    let whatsappWelcome = null;
+    if (user.whatsappOptIn !== false) {
+      whatsappWelcome = await notifyUserWithTemplate({
+        user,
+        eventType: 'REGISTRATION_PENDING',
+        templateKey: 'accountStatus',
+        vars: {
+          name: user.name,
+          district: user.district || 'India',
+          status: 'PENDING ADMIN APPROVAL'
+        }
+      });
+    }
+
     return res.status(201).json({
       success: true,
-      token: user.verificationStatus === 'APPROVED' ? token : null,
-      verificationStatus: user.verificationStatus,
-      message: user.verificationStatus === 'PENDING'
-        ? 'Account registration submitted successfully! Your account is currently PENDING Admin approval.'
-        : 'Registration successful!',
+      token: null,
+      verificationStatus: 'PENDING',
+      message: 'Account registration submitted successfully! Your account is PENDING Admin approval before you can log in.',
+      whatsappWelcomePreview: buildRoleWelcomeMessage(user),
+      whatsappDelivery: whatsappWelcome ? { status: whatsappWelcome.status, provider: whatsappWelcome.provider, to: whatsappWelcome.to } : null,
       user: {
         id: user._id,
         name: user.name,
@@ -213,6 +270,8 @@ exports.register = async (req, res) => {
         drivingLicenseNumber: user.drivingLicenseNumber,
         verificationStatus: user.verificationStatus,
         verificationDoc: user.verificationDoc,
+        whatsappNumber: user.whatsappNumber || user.phone,
+        whatsappOptIn: user.whatsappOptIn !== false,
         isDistrictAdmin: Boolean(user.isDistrictAdmin),
         managedDistrict: user.managedDistrict || user.district || '',
         preferredLanguage: user.preferredLanguage || 'en'
@@ -229,17 +288,22 @@ exports.register = async (req, res) => {
 // @access  Public
 exports.login = async (req, res) => {
   try {
-    const { phone, password } = req.body;
+    const { phone, password, selectedRole, role } = req.body;
+    const requestedRole = selectedRole || role || '';
 
     if (!phone || !password) {
       return res.status(400).json({ success: false, message: 'Please provide phone and password' });
     }
 
+    const cleanPhone = String(phone).trim();
+    const p10 = normalizePhone10(cleanPhone);
+
     let user = null;
 
     if (mongoose.connection.readyState === 1) {
       try {
-        user = await withDbTimeout(User.findOne({ phone }), 500);
+        const phoneQuery = p10 ? { $or: [{ phone: cleanPhone }, { phone: new RegExp(`${p10}$`) }] } : { phone: cleanPhone };
+        user = await withDbTimeout(User.findOne(phoneQuery), 5000);
       } catch (dbErr) {
         console.warn(`⚠️ MongoDB query warning/timeout (${dbErr.message}). Falling back to memoryStore.`);
         user = null;
@@ -252,7 +316,7 @@ exports.login = async (req, res) => {
     const envSuperName = liveEnv.SUPER_ADMIN_NAME || 'AgriSmart Master Super Admin';
 
     // Dynamic Super Admin Check from process.env / live .env file
-    if (phone === envSuperPhone) {
+    if (cleanPhone === envSuperPhone) {
       if (password === envSuperPassword || (user && await bcrypt.compare(password, user.password))) {
         user = {
           _id: 'mem_super_admin_9999',
@@ -269,7 +333,7 @@ exports.login = async (req, res) => {
     } else {
       if (!user) {
         // Fallback search in memoryStore
-        user = memoryStore.users.find(u => u.phone === phone);
+        user = memoryStore.users.find(u => u.phone === cleanPhone || (p10 && normalizePhone10(u.phone) === p10));
       }
 
       if (!user) {
@@ -280,9 +344,24 @@ exports.login = async (req, res) => {
       if (!isMatch) {
         return res.status(401).json({ success: false, message: 'Invalid phone or password' });
       }
+
+      // Single mobile number = single role enforcement
+      if (
+        requestedRole &&
+        !['ADMIN', 'SUPER_ADMIN'].includes(user.role) &&
+        !rolesMatch(user.role, requestedRole)
+      ) {
+        return res.status(403).json({
+          success: false,
+          registeredRole: user.role,
+          message: `This mobile number is registered strictly as ${user.role}. One mobile number cannot log in to multiple roles. Please log in under ${user.role}.`
+        });
+      }
     }
 
-    if (user.role !== 'ADMIN' && user.verificationStatus === 'PENDING') {
+    const isAdminAccount = ['ADMIN', 'SUPER_ADMIN'].includes(user.role);
+
+    if (!isAdminAccount && user.verificationStatus === 'PENDING') {
       return res.status(403).json({
         success: false,
         verificationStatus: 'PENDING',
@@ -290,7 +369,7 @@ exports.login = async (req, res) => {
       });
     }
 
-    if (user.role !== 'ADMIN' && user.verificationStatus === 'REJECTED') {
+    if (!isAdminAccount && user.verificationStatus === 'REJECTED') {
       return res.status(403).json({
         success: false,
         verificationStatus: 'REJECTED',
@@ -301,6 +380,29 @@ exports.login = async (req, res) => {
 
     if (user.verificationStatus === 'SUSPENDED') {
       return res.status(403).json({ success: false, message: 'Your account has been suspended by AgriSmart admin' });
+    }
+
+    if (!isAdminAccount && user.verificationStatus !== 'APPROVED') {
+      return res.status(403).json({
+        success: false,
+        verificationStatus: user.verificationStatus || 'PENDING',
+        message: 'Account approval required before logging in.'
+      });
+    }
+
+    // Track lastLoginAt for daily role check-ins & missed-login reminders
+    const loginNow = new Date();
+    user.lastLoginAt = loginNow;
+    if (mongoose.connection.readyState === 1 && typeof user.save === 'function') {
+      try {
+        await withDbTimeout(user.save(), 5000);
+      } catch (e) {}
+    }
+    const memLoginIdx = (memoryStore.users || []).findIndex(
+      u => String(u._id || u.id) === String(user._id || user.id) || u.phone === user.phone
+    );
+    if (memLoginIdx >= 0) {
+      memoryStore.users[memLoginIdx].lastLoginAt = loginNow;
     }
 
     const token = generateToken(user);
@@ -328,6 +430,8 @@ exports.login = async (req, res) => {
         drivingLicenseNumber: user.drivingLicenseNumber || '',
         verificationStatus: user.verificationStatus,
         verificationDoc: user.verificationDoc,
+        whatsappNumber: user.whatsappNumber || user.phone,
+        whatsappOptIn: user.whatsappOptIn !== false,
         isDistrictAdmin: Boolean(user.isDistrictAdmin),
         managedDistrict: user.managedDistrict || user.district || '',
         preferredLanguage: user.preferredLanguage || 'en'

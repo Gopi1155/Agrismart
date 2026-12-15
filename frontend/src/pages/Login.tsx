@@ -68,10 +68,11 @@ const Login: React.FC = () => {
     setLoading(true);
 
     try {
+      const activeRole = roleParam || localStorage.getItem('agrismart_selected_role') || undefined;
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, password })
+        body: JSON.stringify({ phone, password, selectedRole: activeRole })
       });
 
       const data = await res.json();
@@ -151,7 +152,7 @@ const Login: React.FC = () => {
                 <span>Registration Pending Admin Approval</span>
               </div>
               <p className="text-[11px] leading-relaxed text-amber-100/90">
-                Your account registration and submitted documents are under review by AgriSmart Admin. Please wait for approval before logging in.
+                Your account registration and submitted documents are under review by AgriSmart Admin. You can log in to your role dashboard only after Admin approval.
               </p>
             </div>
           )}

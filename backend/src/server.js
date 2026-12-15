@@ -158,6 +158,8 @@ const weatherRoutes = require('./routes/weatherRoutes');
 const aiRoutes = require('./routes/aiRoutes');
 const districtServiceRoutes = require('./routes/districtServiceRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const whatsappRoutes = require('./routes/whatsappRoutes');
+const { startDailyMandiScheduler } = require('./utils/whatsappService');
 
 // Health Check API
 app.get('/api/health', (req, res) => {
@@ -184,6 +186,7 @@ app.use('/api/weather', weatherRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/district-services', districtServiceRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/whatsapp', whatsappRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -202,6 +205,7 @@ const server = app.listen(PORT, () => {
   console.log(`🔗 API Base URL: http://localhost:${PORT}/api`);
   console.log(`🛡️ Core Business Rule: No Direct Role-to-Role Connections`);
   console.log(`=======================================================`);
+  startDailyMandiScheduler();
 });
 
 server.on('error', (err) => {

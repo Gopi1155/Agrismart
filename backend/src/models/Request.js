@@ -117,6 +117,8 @@ const requestSchema = new mongoose.Schema({
   totalAmount: { type: Number, default: 0 },
   userNotes: { type: String, default: '' },
   adminNotes: { type: String, default: '' },
+  viewedByConsumerIds: [{ type: String }],
+  notifiedConsumerCount: { type: Number, default: 0 },
 
   statusHistory: [statusHistorySchema]
 }, { timestamps: true, bufferCommands: false });

@@ -8,6 +8,7 @@ const Payment = require('../models/Payment');
 const DistrictService = require('../models/DistrictService');
 const { Notification, AuditLog } = require('../models/NotificationAudit');
 const { memoryStore } = require('../config/db');
+const { notifyUserWithTemplate, sendApprovalAndStartConversation, buildWhatsAppDeepLink } = require('../utils/whatsappService');
 
 const withDbTimeout = (promise, ms = 5000) => {
   const effectiveMs = Math.max(ms || 5000, 5000);
@@ -239,11 +240,48 @@ exports.updateUserVerification = async (req, res) => {
 
     if (mongoose.connection.readyState === 1 && typeof user.save === 'function') {
       try {
-        await withDbTimeout(user.save(), 500);
+        await withDbTimeout(user.save(), 5000);
       } catch (e) {}
     }
 
-    return res.json({ success: true, message: `User status updated to ${status}`, data: user });
+    // Keep memoryStore synced as well
+    const memUserIdx = (memoryStore.users || []).findIndex(
+      u => String(u._id || u.id) === String(req.params.id) || (user.phone && u.phone === user.phone)
+    );
+    if (memUserIdx >= 0) {
+      memoryStore.users[memUserIdx].verificationStatus = user.verificationStatus;
+      memoryStore.users[memUserIdx].rejectionReason = user.rejectionReason || '';
+    }
+
+    let whatsappDelivery = null;
+    if (status === 'APPROVED') {
+      whatsappDelivery = await sendApprovalAndStartConversation(user);
+    } else {
+      const waResult = await notifyUserWithTemplate({
+        user,
+        eventType: 'ACCOUNT_VERIFICATION_UPDATE',
+        templateKey: 'accountStatus',
+        vars: { name: user.name, district: user.district || 'India', status },
+        extraLines: status === 'REJECTED' ? [`Reason: ${user.rejectionReason}`] : []
+      });
+      if (waResult) {
+        whatsappDelivery = {
+          delivered: waResult.delivered,
+          provider: waResult.provider,
+          status: waResult.status,
+          to: waResult.to,
+          message: waResult.message,
+          deepLink: buildWhatsAppDeepLink(user.whatsappNumber || user.phone, waResult.message || '')
+        };
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: `User status updated to ${status}`,
+      whatsappDelivery,
+      data: user
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
