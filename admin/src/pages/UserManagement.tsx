@@ -34,6 +34,8 @@ const UserManagement: React.FC = () => {
     deepLink?: string;
     provider?: string;
     phone?: string;
+    delivered?: boolean;
+    errorDetail?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -210,11 +212,24 @@ const UserManagement: React.FC = () => {
       if (data.success) {
         setRejectModalUser(null);
         setRejectionReasonInput('');
+        const wa = data.whatsappDelivery;
+        let waNote = '';
+        if (wa?.provider === 'sandbox_preview') {
+          waNote = ' • Click "Start WhatsApp Chat" to send directly on phone if Meta/Twilio keys are not added yet.';
+        } else if (wa && wa.delivered === false && wa.errorDetail) {
+          waNote = ` • WhatsApp delivery warning (${wa.status}): ${wa.errorDetail}`;
+        } else if (wa?.templateFallbackSent) {
+          waNote = ` • ${wa.errorDetail}`;
+        } else if (wa?.delivered) {
+          waNote = ` • WhatsApp message sent via ${wa.provider}.`;
+        }
         setApprovalBanner({
-          text: `${data.message}${data.whatsappDelivery?.provider === 'sandbox_preview' ? ' • Click "Start WhatsApp Chat" to send directly on phone if Meta/Twilio keys are not added yet.' : ''}`,
-          deepLink: data.whatsappDelivery?.deepLink || '',
-          provider: data.whatsappDelivery?.provider || '',
-          phone: data.whatsappDelivery?.to || data.data?.phone || ''
+          text: `${data.message}${waNote}`,
+          deepLink: wa?.deepLink || '',
+          provider: wa?.provider || '',
+          phone: wa?.to || data.data?.phone || '',
+          delivered: wa?.delivered,
+          errorDetail: wa?.errorDetail || ''
         });
         fetchUsers();
       }
@@ -306,9 +321,19 @@ const UserManagement: React.FC = () => {
 
       {/* Approval + WhatsApp Conversation Starter Banner */}
       {approvalBanner && (
-        <div className="bg-emerald-950/70 border border-emerald-500/50 text-emerald-100 p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs shadow-lg">
+        <div
+          className={`p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs shadow-lg border ${
+            approvalBanner.delivered === false && approvalBanner.errorDetail
+              ? 'bg-amber-950/70 border-amber-500/60 text-amber-100'
+              : 'bg-emerald-950/70 border-emerald-500/50 text-emerald-100'
+          }`}
+        >
           <div className="flex items-center space-x-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            {approvalBanner.delivered === false && approvalBanner.errorDetail ? (
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            )}
             <span>{approvalBanner.text}</span>
           </div>
           <div className="flex items-center space-x-2 shrink-0">

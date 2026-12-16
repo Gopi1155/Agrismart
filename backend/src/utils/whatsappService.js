@@ -248,11 +248,24 @@ const buildRoleWelcomeMessage = (user, langOverride = null) => {
   return lines.join('\n');
 };
 
+const getMetaConfig = () => {
+  const token = String(process.env.WHATSAPP_TOKEN || '')
+    .trim()
+    .replace(/^Bearer\s+/i, '')
+    .replace(/^["']|["']$/g, '');
+  const phoneNumberId = String(process.env.WHATSAPP_PHONE_NUMBER_ID || '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
+  const apiVersion = String(process.env.WHATSAPP_API_VERSION || 'v20.0').trim();
+  return { token, phoneNumberId, apiVersion };
+};
+
 /**
  * Detect which real WhatsApp API provider is configured in environment variables.
  */
 const getConfiguredProvider = () => {
-  if (process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) {
+  const { token, phoneNumberId } = getMetaConfig();
+  if (token && phoneNumberId) {
     return 'meta';
   }
   if (
@@ -298,34 +311,69 @@ const sendWhatsAppMessage = async ({ to, message, userId = null, eventType = 'NO
   let status = 'LOGGED_PREVIEW';
   let providerMessageId = null;
   let errorDetail = null;
+  let errorCode = null;
+  let templateFallbackSent = false;
 
   if (provider === 'meta') {
+    const { token, phoneNumberId, apiVersion } = getMetaConfig();
+    const url = `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`;
+    const metaTo = e164.replace(/^\+/, '');
+    const metaHeaders = {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    };
+
     try {
-      const apiVersion = process.env.WHATSAPP_API_VERSION || 'v20.0';
-      const url = `https://graph.facebook.com/${apiVersion}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
       const resp = await axios.post(
         url,
         {
           messaging_product: 'whatsapp',
           recipient_type: 'individual',
-          to: e164.replace(/^\+/, ''),
+          to: metaTo,
           type: 'text',
           text: { preview_url: false, body: message }
         },
-        {
-          headers: {
-            Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`,
-            'Content-Type': 'application/json'
-          },
-          timeout: 8000
-        }
+        { headers: metaHeaders, timeout: 8000 }
       );
       status = 'SENT_META';
       providerMessageId = resp.data?.messages?.[0]?.id || null;
     } catch (err) {
+      const metaErr = err.response?.data?.error;
+      errorCode = metaErr?.code || err.response?.status || null;
+      const baseMsg = metaErr?.message || err.message;
+      errorDetail = errorCode ? `[#${errorCode}] ${baseMsg}` : baseMsg;
       status = 'FAILED_META';
-      errorDetail = err.response?.data?.error?.message || err.message;
       console.warn('⚠️ Meta WhatsApp send error:', errorDetail);
+
+      // If Meta blocks free-form text outside the 24-hour window (#131047), fall back to an approved template
+      if (Number(errorCode) === 131047 && process.env.WHATSAPP_TEMPLATE_FALLBACK !== 'false') {
+        const templateName = String(process.env.WHATSAPP_TEMPLATE_NAME || 'hello_world').trim();
+        const templateLang = String(process.env.WHATSAPP_TEMPLATE_LANG || 'en_US').trim();
+        try {
+          const tplResp = await axios.post(
+            url,
+            {
+              messaging_product: 'whatsapp',
+              to: metaTo,
+              type: 'template',
+              template: {
+                name: templateName,
+                language: { code: templateLang }
+              }
+            },
+            { headers: metaHeaders, timeout: 8000 }
+          );
+          status = 'SENT_META_TEMPLATE';
+          templateFallbackSent = true;
+          providerMessageId = tplResp.data?.messages?.[0]?.id || null;
+          errorDetail = `24h window closed for text (#131047); sent "${templateName}" template so user can reply and unlock chat.`;
+        } catch (tplErr) {
+          const tplMetaErr = tplErr.response?.data?.error;
+          const tplCode = tplMetaErr?.code || tplErr.response?.status || '';
+          const tplMsg = tplMetaErr?.message || tplErr.message;
+          errorDetail = `${errorDetail} | Template fallback failed: ${tplCode ? `[#${tplCode}] ` : ''}${tplMsg}`;
+        }
+      }
     }
   } else if (provider === 'twilio') {
     try {
@@ -370,7 +418,9 @@ const sendWhatsAppMessage = async ({ to, message, userId = null, eventType = 'NO
     to: e164,
     message,
     providerMessageId,
-    errorDetail
+    errorCode,
+    errorDetail,
+    templateFallbackSent
   });
 
   return {
@@ -379,6 +429,9 @@ const sendWhatsAppMessage = async ({ to, message, userId = null, eventType = 'NO
     status,
     to: e164,
     message,
+    errorCode,
+    errorDetail,
+    templateFallbackSent,
     log: logEntry
   };
 };

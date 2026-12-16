@@ -54,6 +54,17 @@ exports.receiveWebhook = async (req, res) => {
     const entry = req.body?.entry?.[0];
     const change = entry?.changes?.[0]?.value;
     const msg = change?.messages?.[0];
+    const statusUpdate = change?.statuses?.[0];
+
+    if (statusUpdate && statusUpdate.status === 'failed') {
+      const errInfo = statusUpdate.errors?.[0];
+      console.warn(
+        '⚠️ Meta WhatsApp async delivery failure:',
+        statusUpdate.recipient_id,
+        errInfo?.code,
+        errInfo?.title || errInfo?.message
+      );
+    }
 
     if (msg && msg.from) {
       const textBody =

@@ -271,6 +271,8 @@ exports.updateUserVerification = async (req, res) => {
           status: waResult.status,
           to: waResult.to,
           message: waResult.message,
+          errorCode: waResult.errorCode || null,
+          errorDetail: waResult.errorDetail || null,
           deepLink: buildWhatsAppDeepLink(user.whatsappNumber || user.phone, waResult.message || '')
         };
       }
