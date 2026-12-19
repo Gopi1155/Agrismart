@@ -6,7 +6,6 @@ import { UserRole } from '../types';
 import { getRoleBgImage } from '../utils/roleMedia';
 import { ALL_INDIA_STATES } from '../utils/indiaTerritories';
 import { compressImageFileToDataUrl } from '../utils/imageCompression';
-import SpeechMicButton from '../components/SpeechMicButton';
 import { ShieldCheck, MapPin, AlertCircle, CheckCircle2, UserCheck, Upload, FileCheck, Eye, EyeOff, Camera, X } from 'lucide-react';
 
 const Register: React.FC = () => {
@@ -380,24 +379,15 @@ const Register: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="reg-full-name" className="block text-xs font-medium text-slate-100 mb-1">{t('full_name')} *</label>
-                <div className="relative">
-                  <input
-                    id="reg-full-name"
-                    type="text"
-                    required
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    placeholder={t('full_name_placeholder')}
-                    className={`${glassInputCls} pr-11`}
-                  />
-                  <SpeechMicButton
-                    value={name}
-                    onResult={setName}
-                    mode="replace"
-                    dark
-                    ariaLabel="Speak your full name"
-                  />
-                </div>
+                <input
+                  id="reg-full-name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  placeholder={t('full_name_placeholder')}
+                  className={glassInputCls}
+                />
               </div>
 
               <div>
@@ -550,46 +540,28 @@ const Register: React.FC = () => {
 
               <div>
                 <label htmlFor="reg-mandal" className="block text-[11px] font-semibold text-slate-200 mb-1">{t('mandal')} *</label>
-                <div className="relative">
-                  <input
-                    id="reg-mandal"
-                    type="text"
-                    required
-                    value={selectedMandal}
-                    onChange={e => setSelectedMandal(e.target.value)}
-                    placeholder="e.g. Tenali"
-                    className={`${glassCompactInputCls} pr-11`}
-                  />
-                  <SpeechMicButton
-                    value={selectedMandal}
-                    onResult={setSelectedMandal}
-                    mode="replace"
-                    dark
-                    ariaLabel="Speak your mandal name"
-                  />
-                </div>
+                <input
+                  id="reg-mandal"
+                  type="text"
+                  required
+                  value={selectedMandal}
+                  onChange={e => setSelectedMandal(e.target.value)}
+                  placeholder="e.g. Tenali"
+                  className={glassCompactInputCls}
+                />
               </div>
 
               <div>
                 <label htmlFor="reg-village" className="block text-[11px] font-semibold text-slate-200 mb-1">{t('village')} *</label>
-                <div className="relative">
-                  <input
-                    id="reg-village"
-                    type="text"
-                    required
-                    value={selectedVillage}
-                    onChange={e => setSelectedVillage(e.target.value)}
-                    placeholder="e.g. Angalakuduru"
-                    className={`${glassCompactInputCls} pr-11`}
-                  />
-                  <SpeechMicButton
-                    value={selectedVillage}
-                    onResult={setSelectedVillage}
-                    mode="replace"
-                    dark
-                    ariaLabel="Speak your village name"
-                  />
-                </div>
+                <input
+                  id="reg-village"
+                  type="text"
+                  required
+                  value={selectedVillage}
+                  onChange={e => setSelectedVillage(e.target.value)}
+                  placeholder="e.g. Angalakuduru"
+                  className={glassCompactInputCls}
+                />
               </div>
 
             </div>
