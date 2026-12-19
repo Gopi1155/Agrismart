@@ -742,26 +742,23 @@ const sendWelcomeWhatsApp = async (user) => {
 };
 
 /**
- * Send immediate Registration + Pending Admin Approval + Full Role Services message on WhatsApp.
+ * Build Registration + Pending Admin Approval + Full Role Services message.
  */
-const sendRegistrationPendingWelcome = async (user) => {
-  const fresh = await resolveFreshUser({ user });
-  if (!fresh || fresh.whatsappOptIn === false) return null;
-
-  const lang = normalizeLang(fresh.preferredLanguage || 'en');
-  const cfg = getRoleConfig(fresh.role, lang);
-  const name = fresh.name || 'Member';
-  const district = fresh.district || 'All India';
-  const statePart = fresh.state ? `, ${fresh.state}` : '';
+const buildRegistrationPendingMessage = (user, langOverride = null) => {
+  const lang = normalizeLang(langOverride || user?.preferredLanguage || 'en');
+  const cfg = getRoleConfig(user?.role, lang);
+  const name = user?.name || 'Member';
+  const district = user?.district || 'All India';
+  const statePart = user?.state ? `, ${user.state}` : '';
 
   const serviceLines = cfg.services
     .map((s, idx) => `${idx + 1}. ${s.title}  [*${s.cmd}*]`)
     .join('\n');
 
-  const dailyTopics = getRoleDailyTopics(fresh.role);
-  const selectedKeys = Array.isArray(fresh.whatsappServices) ? fresh.whatsappServices : [];
+  const dailyTopics = getRoleDailyTopics(user?.role);
+  const selectedKeys = Array.isArray(user?.whatsappServices) ? user.whatsappServices : [];
   const selectedLabels = dailyTopics
-    .filter((t) => selectedKeys.includes(t.key) || (t.key === 'mandi' && fresh.dailyMandiSubscribed))
+    .filter((t) => selectedKeys.includes(t.key) || (t.key === 'mandi' && user?.dailyMandiSubscribed))
     .map((t) => t.label);
 
   const lines = [
@@ -781,9 +778,19 @@ const sendRegistrationPendingWelcome = async (user) => {
     lines.push('', `🔔 Reply *YES* or *DAILY MANDI* / *DAILY WEATHER* / *DAILY REQUESTS* to choose your daily WhatsApp updates once approved.`);
   }
 
+  return lines.join('\n');
+};
+
+/**
+ * Send immediate Registration + Pending Admin Approval + Full Role Services message on WhatsApp.
+ */
+const sendRegistrationPendingWelcome = async (user) => {
+  const fresh = await resolveFreshUser({ user });
+  if (!fresh || fresh.whatsappOptIn === false) return null;
+
   return await notifyUserOnWhatsApp({
     user: fresh,
-    message: lines.join('\n'),
+    message: buildRegistrationPendingMessage(fresh),
     eventType: 'REGISTRATION_PENDING_WELCOME'
   });
 };
@@ -1110,11 +1117,7 @@ const handleIncomingWhatsAppCommand = async ({ fromPhone, text, isWebhookInbound
   if (!isAdminAccount && user.verificationStatus !== 'APPROVED') {
     const replyText =
       user.verificationStatus === 'PENDING'
-        ? formatWaTemplate(lang, 'pendingApprovalChat', {
-            name: user.name,
-            role: cfg.label,
-            district
-          })
+        ? buildRegistrationPendingMessage(user, lang)
         : formatWaTemplate(lang, 'accountStatus', {
             name: user.name,
             district,
@@ -1714,6 +1717,7 @@ module.exports = {
   recordWhatsAppLog,
   resolveFreshUser,
   buildRoleWelcomeMessage,
+  buildRegistrationPendingMessage,
   buildWhatsAppDeepLink,
   sendWhatsAppMessage,
   notifyUserOnWhatsApp,

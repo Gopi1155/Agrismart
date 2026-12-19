@@ -103,6 +103,25 @@ exports.receiveWebhook = async (req, res) => {
           errCode,
           mappedHint
         );
+
+        // If Meta rejected free-form text asynchronously due to 24h window (#131047), auto-send template ping once
+        if (
+          Number(errCode) === 131047 &&
+          process.env.WHATSAPP_TEMPLATE_FALLBACK !== 'false' &&
+          statusUpdate.recipient_id &&
+          !existingLog?.templateFallbackSent &&
+          existingLog?.eventType !== 'AUTO_TEMPLATE_REENGAGE' &&
+          existingLog?.eventType !== 'LIVE_TEST_TEMPLATE'
+        ) {
+          sendWhatsAppMessage({
+            to: `+${String(statusUpdate.recipient_id).replace(/^\+/, '')}`,
+            message: 'AgriSmart WhatsApp template ping sent after 24h window notice (#131047). Reply "hi" to receive your role welcome & updates.',
+            userId: existingLog?.userId || null,
+            eventType: 'AUTO_TEMPLATE_REENGAGE',
+            lang: existingLog?.lang || 'en',
+            forceTemplate: true
+          }).catch(() => {});
+        }
       }
     }
 
