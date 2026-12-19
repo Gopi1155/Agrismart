@@ -23,7 +23,8 @@ import {
   X,
   Send,
   Headphones,
-  CheckCircle2
+  CheckCircle2,
+  ScanLine
 } from 'lucide-react';
 
 const FarmerDashboard: React.FC = () => {
@@ -327,8 +328,8 @@ const FarmerDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* 🌟 Prototype Screen 6 Quick Action Icons (Mandi, Weather, Crop Guide, AI Assistant) */}
-      <div className={`grid grid-cols-2 ${isAuthenticated ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3`}>
+      {/* 🌟 Prototype Screen 6 Quick Action Icons (Mandi, Weather, Crop Guide, AI Assistant, Product Scanner) */}
+      <div className={`grid grid-cols-2 ${isAuthenticated ? 'sm:grid-cols-5' : 'sm:grid-cols-4'} gap-3`}>
         <Link
           to="/mandi-prices"
           className="bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-sm hover:border-[#16A34A] hover:shadow-md transition flex flex-col items-center text-center space-y-2 group"
@@ -373,6 +374,16 @@ const FarmerDashboard: React.FC = () => {
             <Sparkles className="w-6 h-6" />
           </div>
           <span className="text-xs font-black text-[#101828] group-hover:text-purple-600">{t('disease_detect')}</span>
+        </Link>
+
+        <Link
+          to="/product-scanner"
+          className="bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-sm hover:border-amber-500 hover:shadow-md transition flex flex-col items-center text-center space-y-2 group"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center group-hover:scale-105 transition">
+            <ScanLine className="w-6 h-6" />
+          </div>
+          <span className="text-xs font-black text-[#101828] group-hover:text-amber-700">{t('product_scanner')}</span>
         </Link>
       </div>
 
@@ -537,6 +548,31 @@ const FarmerDashboard: React.FC = () => {
             </div>
             <div className="pt-2 flex items-center text-xs font-black text-agri-700 space-x-1">
               <span>{t('disease_detect')}</span>
+              <ChevronRight className="w-4 h-4" />
+            </div>
+          </Link>
+
+          {/* Card 8: Fertilizer & Product Scanner */}
+          <Link
+            to="/product-scanner"
+            className="bg-white p-6 rounded-3xl border border-agri-100 shadow-sm hover:shadow-lg hover:border-amber-500 transition transform hover:-translate-y-1 space-y-3 group"
+          >
+            <div className="w-14 h-14 bg-amber-100 text-amber-700 rounded-2xl flex items-center justify-center text-3xl group-hover:scale-110 transition">
+              📷
+            </div>
+            <div>
+              <div className="flex items-center space-x-1.5 flex-wrap gap-1 mb-1">
+                <span className="text-[10px] bg-amber-100 text-amber-900 font-extrabold px-2 py-0.5 rounded-full border border-amber-300">
+                  🧪 NPK &amp; Label Check
+                </span>
+              </div>
+              <h3 className="text-lg font-black text-gray-900">8. {t('product_scanner')}</h3>
+              <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                Scan any fertilizer bag or bottle before buying to view NPK composition, dosage, MRP &amp; safety tips.
+              </p>
+            </div>
+            <div className="pt-2 flex items-center text-xs font-black text-amber-700 space-x-1">
+              <span>{t('product_scanner')}</span>
               <ChevronRight className="w-4 h-4" />
             </div>
           </Link>

@@ -22,6 +22,7 @@ import EquipmentPage from './pages/Equipment';
 import ServicesPage from './pages/Services';
 import CropRecommendation from './pages/CropRecommendation';
 import DiseaseDetection from './pages/DiseaseDetection';
+import ProductScanner from './pages/ProductScanner';
 import Cart from './pages/Cart';
 import MyRequests from './pages/MyRequests';
 import RequestDetails from './pages/RequestDetails';
@@ -127,6 +128,7 @@ const AppContent: React.FC = () => {
           <Route path="/services" element={<ProtectedRoute allowGuest><ServicesPage /></ProtectedRoute>} />
           <Route path="/crop-recommendation" element={<ProtectedRoute allowGuest><CropRecommendation /></ProtectedRoute>} />
           <Route path="/disease-detection" element={<ProtectedRoute allowGuest><DiseaseDetection /></ProtectedRoute>} />
+          <Route path="/product-scanner" element={<ProtectedRoute allowGuest><ProductScanner /></ProtectedRoute>} />
           <Route path="/aquaculture" element={<ProtectedRoute allowGuest allowedRoles={['AQUACULTURE_PROVIDER', 'AQUACULTURE']}><AquacultureDashboard /></ProtectedRoute>} />
 
           {/* Private User Data Routes (Strictly Login-Only) */}

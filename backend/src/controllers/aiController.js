@@ -1,6 +1,9 @@
-// AI Service Engine (Crop Recommendation & Disease / Virus Detection with Google Gemini AI Integration)
+// AI Service Engine (Crop Recommendation, Disease Detection & Fertilizer/Product Scanner with Google Gemini AI)
 const axios = require('axios');
 const fs = require('fs');
+const mongoose = require('mongoose');
+const Product = require('../models/Product');
+const { memoryStore } = require('../config/db');
 
 // Multi-model Gemini caller with priority order and visual image analysis support
 async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg') {
@@ -410,6 +413,384 @@ Respond in valid JSON only with this schema:
     });
   } catch (error) {
     console.error('Disease detection error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Curated Indian Fertilizer, Micronutrient, Pesticide & Seed Knowledge Base
+const fertilizerKnowledgeBase = [
+  {
+    keywords: ['urea', 'neem coated urea', '46%', '46-0-0', 'nitrogen', 'iffco urea', 'kribhco urea', 'nagarjuna'],
+    productName: 'Neem Coated Urea (46% Nitrogen)',
+    brand: 'IFFCO / KRIBHCO / NFCL / Coromandel',
+    category: 'FERTILIZER',
+    npkOrActiveIngredient: '46% Nitrogen (N:P:K = 46-0-0)',
+    compositionDetails: 'Total Nitrogen (Amide form): 46.0% min | Neem oil coating: slow-release nitrification inhibitor | Moisture: 1.0% max | Biuret: 1.5% max.',
+    description: 'India’s primary nitrogen fertilizer with neem-oil coating to slow leaching loss, improve nitrogen uptake efficiency, and boost vigorous green vegetative leaf growth.',
+    suitableCrops: ['Paddy / Rice', 'Wheat', 'Maize', 'Cotton', 'Sugarcane', 'Vegetables'],
+    recommendedDosage: '45 - 50 kg per acre split across 2–3 doses (basal + tillering + panicle initiation). Never dump entire dose at once.',
+    bestApplicationStage: 'Active vegetative growth, tillering, and top-dressing after irrigation or light rain.',
+    estimatedMarketPrice: '₹266.50 per 45 kg Govt-subsidized bag (MRP)',
+    safetyAndPrecautions: [
+      'Apply on moist soil, never onto standing flood water to prevent runoff loss.',
+      'Store in dry, raised wooden pallets away from direct moisture (urea absorbs humidity fast).',
+      'Excess urea causes lush soft leaves that attract stem borer & leaf blast.'
+    ],
+    compatibilityNotes: 'Do not store mixed with SSP or CAN for long periods. Compatible for tank-mix foliar spray (1–2%) with water-soluble micronutrients.',
+    authenticityCheckTips: [
+      'Check govt MRP ₹266.50 (45 kg bag) printed with FCO specification & Neem Coated mark.',
+      'Verify uniform white prilled granules with subtle neem aroma — no lumpy chalk dust.'
+    ]
+  },
+  {
+    keywords: ['dap', '18-46-0', 'di-ammonium', 'diammonium', 'phosphate', 'gromor dap'],
+    productName: 'DAP (Di-Ammonium Phosphate 18-46-0)',
+    brand: 'IFFCO / Coromandel Gromor / PPL / GSFC',
+    category: 'FERTILIZER',
+    npkOrActiveIngredient: '18% Nitrogen (N) + 46% Phosphorus (P₂O₅)',
+    compositionDetails: 'Total Nitrogen: 18.0% (Ammoniacal form) | Available Phosphorus (P₂O₅): 46.0% (Water soluble 39.5% min).',
+    description: 'Concentrated granular basal fertilizer that builds deep root systems, strong early seedling establishment, tillering, and heavy flowering/pod setting.',
+    suitableCrops: ['Paddy / Rice', 'Cotton', 'Chilli', 'Groundnut', 'Soybean', 'Wheat', 'Tomato'],
+    recommendedDosage: '50 kg (1 bag) per acre at sowing/transplanting as basal soil placement near the root zone.',
+    bestApplicationStage: 'Basal application at sowing or transplanting time (0–10 days).',
+    estimatedMarketPrice: '₹1,350 per 50 kg bag (Govt subsidized MRP)',
+    safetyAndPrecautions: [
+      'Place 2–3 inches below/beside seeds; direct seed contact can scorch germinating sprouts.',
+      'Do not apply DAP in standing water or very dry alkaline topsoil.'
+    ],
+    compatibilityNotes: 'Do NOT physically mix DAP with Zinc Sulphate directly before broadcasting (causes insoluble zinc phosphate); apply Zinc 5–7 days separately.',
+    authenticityCheckTips: [
+      'Authentic DAP granules are hard, dark brown/blackish grey, and do not crush easily between fingers.',
+      'Verify official ₹1,350/50 kg MRP stamp, batch number, and manufacturer FCO license.'
+    ]
+  },
+  {
+    keywords: ['mop', 'potash', '0-0-60', 'muriate of potash', 'potassium'],
+    productName: 'MOP (Muriate of Potash 0-0-60)',
+    brand: 'IPL / Coromandel / ZACL / Chambal',
+    category: 'FERTILIZER',
+    npkOrActiveIngredient: '60% Potassium Oxide (K₂O = 0-0-60)',
+    compositionDetails: 'Water-soluble Potassium (K₂O): 60.0% min | Moisture: 0.5% max | Potassium Chloride base.',
+    description: 'Essential potash fertilizer for grain weight, fruit size, sweetness, colour, stalk strength, drought tolerance, and disease resistance.',
+    suitableCrops: ['Paddy', 'Banana', 'Sugarcane', 'Cotton', 'Maize', 'Onion', 'Potato'],
+    recommendedDosage: '25 - 40 kg per acre (split between basal dose and flowering/grain-filling stage).',
+    bestApplicationStage: 'Basal dressing + flowering / panicle initiation / fruit bulking stage.',
+    estimatedMarketPrice: '₹1,550 - ₹1,750 per 50 kg bag',
+    safetyAndPrecautions: [
+      'Avoid MOP in chloride-sensitive crops like Tobacco or high-salinity soils (use SOP 0-0-50 instead).',
+      'Store sealed away from humidity to prevent caking.'
+    ],
+    compatibilityNotes: 'Compatible with Urea and DAP at the time of application; mix just before field spreading.',
+    authenticityCheckTips: [
+      'Genuine MOP crystals are pink/reddish or white crystalline powder that dissolves clearly in water.',
+      'Check FCO registration number & manufacturer hologram on bag seam.'
+    ]
+  },
+  {
+    keywords: ['19-19-19', '19:19:19', 'water soluble', 'npk', '20-20-0', '10-26-26', '12-32-16', 'complex'],
+    productName: 'NPK Balanced Complex / Water Soluble (19-19-19 / 20-20-0-13)',
+    brand: 'IFFCO / Mahadhan / Coromandel / Yara',
+    category: 'FERTILIZER',
+    npkOrActiveIngredient: 'Balanced N-P-K (19-19-19 WSF or 20-20-0-13 Complex)',
+    compositionDetails: 'Equal or customized balance of Nitrogen, Phosphorus & Potassium (+ Sulphur in 20-20-0-13) for vegetative to fruiting vigor.',
+    description: 'All-in-one complete nutrition providing rapid uptake via drip fertigation, foliar spray (19-19-19 WSF), or soil basal application (complex granules).',
+    suitableCrops: ['Chilli', 'Tomato', 'Cotton', 'Paddy', 'Vegetables', 'Horticulture', 'Banana'],
+    recommendedDosage: 'Water-soluble 19-19-19: 5 g/Litre foliar spray or 3–5 kg/acre via drip fertigation. Granular 20-20-0-13: 50 kg/acre soil basal.',
+    bestApplicationStage: 'Vegetative branching through early flowering (every 10–15 days for foliar/drip).',
+    estimatedMarketPrice: '₹120 - ₹180 per 1 kg WSF pouch | ₹1,250 - ₹1,450 per 50 kg complex bag',
+    safetyAndPrecautions: [
+      'Spray foliar WSF only in early morning or cool evening hours to avoid leaf scorch.',
+      'Do not exceed 0.5–1% foliar spray concentration.'
+    ],
+    compatibilityNotes: 'Compatible with most neutral fungicides/insecticides; jar-test before mixing with Calcium Nitrate.',
+    authenticityCheckTips: [
+      '19-19-19 WSF must dissolve 100% completely in a glass of clean water with zero muddy residue.',
+      'Check sealed pouch/bag batch date and QR verification code.'
+    ]
+  },
+  {
+    keywords: ['nano urea', 'nano dap', 'iffco nano', 'liquid urea', 'liquid fertilizer'],
+    productName: 'IFFCO Nano Urea / Nano DAP Liquid',
+    brand: 'IFFCO',
+    category: 'FERTILIZER',
+    npkOrActiveIngredient: '4% Nano Nitrogen / Nano Nitrogen + Phosphorus (8% N + 16% P₂O₅)',
+    compositionDetails: 'Nano-sized nutrient particles (20-50 nm) engineered for >80% foliar absorption directly through leaf stomata.',
+    description: 'High-efficiency liquid nano fertilizer replacing 1 full 45 kg bag of conventional urea per 500 ml bottle, cutting soil pollution and transport cost.',
+    suitableCrops: ['Paddy', 'Wheat', 'Maize', 'Cotton', 'Chilli', 'Vegetables', 'Pulses'],
+    recommendedDosage: '2 - 4 ml per Litre of water (approx. 500 ml bottle diluted in 125–200 L water per acre) as foliar spray.',
+    bestApplicationStage: 'Two sprays: 30–35 days after sowing (active tillering/branching) & 50–55 days (pre-flowering).',
+    estimatedMarketPrice: '₹225 per 500 ml Nano Urea bottle | ₹600 per 500 ml Nano DAP bottle',
+    safetyAndPrecautions: [
+      'Shake bottle thoroughly before mixing in sprayer tank.',
+      'Avoid spraying if rain is expected within 4–6 hours or during harsh midday sun.'
+    ],
+    compatibilityNotes: 'Safe to mix with water-soluble NPK and Sagrika seaweed extract; avoid harsh alkaline copper fungicides.',
+    authenticityCheckTips: [
+      'Scan the IFFCO QR hologram on the cap and confirm batch number on iffco.in.',
+      'Standard bottle size is 500 ml with official IFFCO embossed seal.'
+    ]
+  },
+  {
+    keywords: ['ssp', 'single super phosphate', 'superphosphate', '16%'],
+    productName: 'SSP (Single Super Phosphate 16% P₂O₅ + 11% S)',
+    brand: 'Coromandel / Zuari / Rama Phosphates',
+    category: 'FERTILIZER',
+    npkOrActiveIngredient: '16% Phosphorus (P₂O₅) + 11% Sulphur (S) + 19% Calcium',
+    compositionDetails: 'Water-soluble Phosphorus: 16% | Secondary Nutrients: 11% Sulphur & 19% Calcium for oilseed & pulse pod filling.',
+    description: 'Cost-effective multi-nutrient phosphatic fertilizer ideal for oilseeds, pulses, and sulphur-deficient soils.',
+    suitableCrops: ['Groundnut', 'Soybean', 'Mustard', 'Cotton', 'Onion', 'Garlic', 'Pulses'],
+    recommendedDosage: '100 - 150 kg per acre incorporated into soil before final ploughing/sowing.',
+    bestApplicationStage: 'Basal soil application prior to sowing.',
+    estimatedMarketPrice: '₹450 - ₹550 per 50 kg bag',
+    safetyAndPrecautions: [
+      'Best mixed into root-zone soil during land preparation.',
+      'Keep bags dry; damp SSP cakes quickly.'
+    ],
+    compatibilityNotes: 'Can be applied alongside MOP and organic compost; avoid prolonged pre-mixing with Urea.',
+    authenticityCheckTips: [
+      'Available in powder and granular forms; verify IS:294 FCO grade mark on bag.'
+    ]
+  },
+  {
+    keywords: ['zinc', 'zinc sulphate', 'znso4', 'micronutrient', 'boron'],
+    productName: 'Zinc Sulphate Monohydrate (33% Zn) / Heptahydrate (21% Zn)',
+    brand: 'Aries Agro / Coromandel / IFFCO',
+    category: 'MICRONUTRIENT',
+    npkOrActiveIngredient: '33% Zinc + 15% Sulphur (Monohydrate) OR 21% Zinc (Heptahydrate)',
+    compositionDetails: 'Chelated or Sulphate Zinc micronutrient preventing Khaira disease in paddy and stunting/rosetting in maize & citrus.',
+    description: 'Corrects zinc deficiency yellowing/bronzing in rice, maize, cotton, and citrus while activating auxin growth hormones.',
+    suitableCrops: ['Paddy / Rice', 'Maize', 'Wheat', 'Citrus', 'Cotton', 'Chilli'],
+    recommendedDosage: 'Soil: 5–10 kg/acre mixed with dry soil/sand. Foliar spray: 2 g/Litre (Chelated Zinc EDTA 12%: 0.5–1 g/L).',
+    bestApplicationStage: 'Basal (separate from DAP by 7 days) or foliar spray 20–30 days after transplanting.',
+    estimatedMarketPrice: '₹110 - ₹280 per kg depending on grade (Sulphate vs Chelated EDTA)',
+    safetyAndPrecautions: [
+      'NEVER mix Zinc Sulphate directly with DAP or high-phosphate fertilizers.',
+      'Do not exceed foliar dosage above 2 g/L to prevent tip burn.'
+    ],
+    compatibilityNotes: 'Zinc + 0.5% Urea spray gives faster green-up in rice Khaira correction.',
+    authenticityCheckTips: [
+      'Check FCO micronutrient state registration code and clear crystal/powder texture.'
+    ]
+  },
+  {
+    keywords: ['imidacloprid', 'confidor', 'pesticide', 'insecticide', 'coragen', 'neem oil', 'fungicide', 'mancozeb', 'tricyclazole', 'herbicide', 'glyphosate'],
+    productName: 'Agro Crop Protection Input (Pesticide / Fungicide / Neem Bio-Control)',
+    brand: 'Bayer / Syngenta / UPL / Dhanuka / FMC',
+    category: 'PESTICIDE',
+    npkOrActiveIngredient: 'Systemic / Contact Crop Protection Formulation (Check Exact Bottle Label %)',
+    compositionDetails: 'Active insecticide/fungicide/bio-pesticide formulation for targeted sucking pests, caterpillars, or fungal blights.',
+    description: 'Targeted crop protection formulation. Always match exact active ingredient & target pest/disease before spraying.',
+    suitableCrops: ['Chilli', 'Cotton', 'Paddy', 'Tomato', 'Okra', 'Mango'],
+    recommendedDosage: 'Standard systemic sprays (e.g. Imidacloprid 17.8% SL): 0.3–0.5 ml/L | Neem oil 10,000 ppm: 3–5 ml/L | Fungicides (Tricyclazole/Mancozeb): 0.6–2.5 g/L. Follow bottle leaflet.',
+    bestApplicationStage: 'Early pest/disease onset (ETL threshold) sprayed during calm morning or evening hours.',
+    estimatedMarketPrice: '₹180 - ₹950 per 100 ml – 500 ml pack',
+    safetyAndPrecautions: [
+      'Wear gloves, face mask & full sleeves while mixing and spraying.',
+      'Strictly observe Pre-Harvest Interval (PHI) before picking vegetables/fruits.',
+      'Check toxicity triangle color on bottle (Green/Blue safer than Yellow/Red) & keep away from children/bees.'
+    ],
+    compatibilityNotes: 'Perform a small jar test before mixing two chemicals. Avoid spraying during flowering when bees are active.',
+    authenticityCheckTips: [
+      'Scan the CIB&RC QR code and check batch number & expiry date stamped cleanly on the cap/label.'
+    ]
+  }
+];
+
+const findMatchedCatalogProducts = async ({ productName = '', brand = '', category = '', query = '' }) => {
+  const terms = [productName, brand, query]
+    .join(' ')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+
+  let catalog = [];
+  if (mongoose.connection.readyState === 1) {
+    try {
+      catalog = await Product.find({ approvedByAdmin: true }).limit(50).lean();
+    } catch (e) {
+      catalog = [];
+    }
+  }
+  if (!catalog || catalog.length === 0) {
+    catalog = memoryStore.products || [];
+  }
+
+  return catalog
+    .filter((p) => {
+      const hay = `${p.name || ''} ${p.brand || ''} ${p.category || ''} ${p.description || ''}`.toLowerCase();
+      const termMatch = terms.some((t) => hay.includes(t));
+      const catMatch = category && String(p.category || '').toUpperCase() === String(category).toUpperCase();
+      return termMatch || (terms.length === 0 && catMatch);
+    })
+    .slice(0, 4);
+};
+
+// @desc    AI Fertilizer & Agro-Product Scanner (Label, Bag/Bottle Photo & Barcode)
+// @route   POST /api/ai/scan-product
+// @access  Private
+exports.scanProduct = async (req, res) => {
+  try {
+    let { barcode = '', query = '', imageBase64 = null, mimeType = 'image/jpeg', language = 'en' } = req.body || {};
+
+    if (req.file && fs.existsSync(req.file.path)) {
+      try {
+        imageBase64 = fs.readFileSync(req.file.path).toString('base64');
+        mimeType = req.file.mimetype || 'image/jpeg';
+      } catch (fileErr) {
+        console.warn('Could not read uploaded product file:', fileErr.message);
+      }
+    }
+
+    const cleanBarcode = String(barcode || '').trim();
+    const cleanQuery = String(query || '').trim();
+    const hasImage = Boolean(imageBase64 && typeof imageBase64 === 'string');
+
+    if (!hasImage && !cleanBarcode && !cleanQuery) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please capture/upload a fertilizer or product photo, scan a barcode, or enter a product name.'
+      });
+    }
+
+    const apiKey = process.env.AI_API_KEY;
+    let scannedProduct = null;
+
+    if (apiKey) {
+      const prompt = `You are an expert Indian agricultural scientist, fertilizer quality inspector, and crop-input advisor.
+A farmer scanned/uploaded an agricultural product (fertilizer bag, pesticide bottle, micronutrient pack, or seed packet) before or while buying it.
+
+Inputs provided:
+- Image attached: ${hasImage ? 'YES' : 'NO'}
+- Scanned Barcode / QR / Code: ${cleanBarcode || 'None'}
+- Typed / Searched Product Name: ${cleanQuery || 'None'}
+- Farmer Preferred Language Code: ${language || 'en'}
+
+MANDATORY INSTRUCTIONS:
+${hasImage && !cleanQuery && !cleanBarcode ? `1. Examine the image carefully. If it is clearly NOT an agricultural product, fertilizer, pesticide, seed packet, soil conditioner, or farm input (for example: selfie, animal, car, blank wall, unrelated receipt):
+Set "isAgroProduct": false, "detectedObject": "<what is in the photo>", and "rejectionReason": "This photo does not show a fertilizer bag, pesticide bottle, seed pack, or farm input. Please scan the product label or front of the bag clearly."` : `1. Identify the fertilizer, pesticide, seed, or agricultural input from the image label/barcode/text.`}
+2. Read any visible brand, NPK ratio (e.g. 46% N, 18-46-0, 19-19-19), active ingredient, MRP, batch/FCO number, net weight, or barcode from the packaging.
+3. Provide practical, safe farmer guidance in clear English (keep technical NPK/dosage numbers crystal clear).
+
+Respond with valid JSON ONLY matching this exact schema:
+{
+  "isAgroProduct": true,
+  "detectedObject": "<Brief label of what was scanned>",
+  "rejectionReason": null,
+  "productName": "<Full Product Name, e.g. Neem Coated Urea (46% N)>",
+  "brand": "<Brand or Common Manufacturers>",
+  "category": "<FERTILIZER | PESTICIDE | FUNGICIDE | HERBICIDE | MICRONUTRIENT | SEED | BIO_FERTILIZER>",
+  "npkOrActiveIngredient": "<Exact NPK or Active Chemical Concentration>",
+  "compositionDetails": "<Detailed chemical/nutrient contents>",
+  "detectedBarcodeOrBatch": "<Barcode, FCO code, pack size, or printed MRP if visible, otherwise 'Not visible on label'>",
+  "description": "<Clear 2-sentence explanation of how this helps the crop>",
+  "suitableCrops": ["<Crop 1>", "<Crop 2>", "<Crop 3>", "<Crop 4>"],
+  "recommendedDosage": "<Exact dosage per acre / per litre of water and application method>",
+  "bestApplicationStage": "<Growth stage & timing to apply>",
+  "estimatedMarketPrice": "<Typical Indian MRP / Govt subsidized price range>",
+  "safetyAndPrecautions": ["<Precaution 1>", "<Precaution 2>", "<Precaution 3>"],
+  "compatibilityNotes": "<What inputs it can/cannot be mixed with>",
+  "authenticityCheckTips": ["<How farmer verifies genuine product 1>", "<Tip 2>"]
+}`;
+
+      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType);
+      if (aiResult && aiResult.data) {
+        if (aiResult.data.isAgroProduct === false) {
+          return res.json({
+            success: true,
+            isAgroProduct: false,
+            detectedObject: aiResult.data.detectedObject || 'Non-agricultural item',
+            message:
+              aiResult.data.rejectionReason ||
+              'The scanned photo does not look like a fertilizer, pesticide, or seed product. Please point the camera at the product front label or barcode.',
+            source: `GEMINI_AI_VISION (${aiResult.modelUsed})`
+          });
+        }
+
+        if (aiResult.data.productName) {
+          scannedProduct = {
+            ...aiResult.data,
+            isAgroProduct: true,
+            source: `GEMINI_AI_VISION (${aiResult.modelUsed})`
+          };
+        }
+      }
+    }
+
+    // Fallback to built-in Indian fertilizer & agro-input knowledge base if Gemini failed/offline
+    if (!scannedProduct) {
+      if (hasImage && !cleanQuery && !cleanBarcode) {
+        return res.json({
+          success: false,
+          isAgroProduct: false,
+          message: 'Could not read the product label clearly right now. Please retake a well-lit photo or type the fertilizer name (e.g. Urea, DAP, NPK 19-19-19).'
+        });
+      }
+
+      const searchHay = `${cleanQuery} ${cleanBarcode}`.toLowerCase();
+      let kbMatch = null;
+      let bestKeywordLen = 0;
+      for (const item of fertilizerKnowledgeBase) {
+        for (const kw of item.keywords) {
+          if (searchHay.includes(kw) && kw.length > bestKeywordLen) {
+            kbMatch = item;
+            bestKeywordLen = kw.length;
+          }
+        }
+      }
+
+      if (!kbMatch && cleanQuery) {
+        kbMatch = {
+          productName: cleanQuery,
+          brand: 'Verified Agro Input Brand',
+          category: 'FERTILIZER',
+          npkOrActiveIngredient: 'Check NPK / Active Ingredient % printed on package front',
+          compositionDetails: `Searched / Scanned Input: ${cleanQuery}${cleanBarcode ? ` (Code: ${cleanBarcode})` : ''}.`,
+          description: `Agricultural crop input guidance for "${cleanQuery}". Always verify FCO/CIB&RC registration and expiry date printed on the bag or bottle before field application.`,
+          suitableCrops: ['Paddy', 'Cotton', 'Chilli', 'Vegetables', 'Pulses'],
+          recommendedDosage: 'Follow exact manufacturer label dosage per acre / per litre of water based on soil test and crop stage.',
+          bestApplicationStage: 'Apply as recommended on label (basal at sowing or foliar during active vegetative growth).',
+          estimatedMarketPrice: 'Check printed Govt / Company MRP on pack before paying',
+          safetyAndPrecautions: [
+            'Verify expiry date and unbroken factory seal before purchase.',
+            'Do not exceed recommended label dose.',
+            'Keep stored in a cool, dry place away from children and livestock feed.'
+          ],
+          compatibilityNotes: 'Perform a small jar compatibility test before mixing with other sprays.',
+          authenticityCheckTips: [
+            'Ask the dealer for an official GST bill showing batch number.',
+            'Scan package QR/hologram where provided.'
+          ]
+        };
+      } else if (!kbMatch) {
+        kbMatch = fertilizerKnowledgeBase[0];
+      }
+
+      scannedProduct = {
+        isAgroProduct: true,
+        detectedObject: cleanQuery || cleanBarcode || kbMatch.productName,
+        detectedBarcodeOrBatch: cleanBarcode || 'Not scanned',
+        ...kbMatch,
+        source: 'AGRISMART_PRODUCT_ENGINE'
+      };
+    }
+
+    const matchedCatalogProducts = await findMatchedCatalogProducts({
+      productName: scannedProduct.productName,
+      brand: scannedProduct.brand,
+      category: scannedProduct.category,
+      query: cleanQuery
+    });
+
+    return res.json({
+      success: true,
+      isAgroProduct: true,
+      source: scannedProduct.source,
+      product: scannedProduct,
+      matchedCatalogProducts,
+      disclaimer: 'Product guidance is for reference. Always cross-check the physical bag/bottle FCO batch, expiry date, and printed MRP before purchasing.'
+    });
+  } catch (error) {
+    console.error('Product scanner error:', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 };

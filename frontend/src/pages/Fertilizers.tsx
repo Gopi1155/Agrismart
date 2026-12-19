@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Product } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -7,7 +7,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
 import AgriSmartBanner from '../components/AgriSmartBanner';
-import { Search, ShoppingCart, Check, TestTube, Filter, ShieldCheck } from 'lucide-react';
+import { Search, ShoppingCart, Check, TestTube, Filter, ShieldCheck, ScanLine } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
 
@@ -68,12 +68,21 @@ const Fertilizers: React.FC = () => {
       <BackButton />
       
       {/* Header */}
-      <div className="bg-gradient-to-r from-agri-700 to-agri-800 text-white p-6 sm:p-8 rounded-3xl shadow-lg">
-        <span className="text-xs bg-amber-400 text-gray-950 font-bold px-2.5 py-0.5 rounded-full uppercase">
-          {t('fertilizers')}
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-black mt-1">🧪 {t('fertilizers_title')}</h1>
-        <p className="text-xs text-green-100">Browse verified agricultural products. Select items to submit an AgriSmart input request.</p>
+      <div className="bg-gradient-to-r from-agri-700 to-agri-800 text-white p-6 sm:p-8 rounded-3xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span className="text-xs bg-amber-400 text-gray-950 font-bold px-2.5 py-0.5 rounded-full uppercase">
+            {t('fertilizers')}
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-black mt-1">🧪 {t('fertilizers_title')}</h1>
+          <p className="text-xs text-green-100">Browse verified agricultural products. Select items to submit an AgriSmart input request.</p>
+        </div>
+        <Link
+          to="/product-scanner"
+          className="bg-amber-400 hover:bg-amber-300 text-gray-950 font-black px-4 py-3 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md transition shrink-0"
+        >
+          <ScanLine className="w-4 h-4" aria-hidden="true" />
+          <span>📷 {t('product_scanner')}</span>
+        </Link>
       </div>
 
       <AgriSmartBanner />
