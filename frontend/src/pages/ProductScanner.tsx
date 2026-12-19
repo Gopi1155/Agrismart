@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useLanguage, applyGoogleTranslation } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
+import { getScannerStrings } from '../utils/scannerTranslations';
 import { Product } from '../types';
 import BackButton from '../components/BackButton';
 import {
@@ -58,6 +59,7 @@ const POPULAR_FERTILIZERS = [
 
 const ProductScanner: React.FC = () => {
   const { language, t } = useLanguage();
+  const st = getScannerStrings(language);
   const { requireLogin } = useLoginPrompt();
   const { addToCart } = useCart();
   const { isAuthenticated } = useAuth();
@@ -112,12 +114,14 @@ const ProductScanner: React.FC = () => {
 
   useEffect(() => {
     if (!language || language === 'en') return;
-    if (!scannedProduct && !notAgroInfo && !errorMsg) return;
+    const needsDynamicTranslate =
+      scannedProduct?.source === 'AGRISMART_PRODUCT_ENGINE' || matchedCatalog.length > 0;
+    if (!needsDynamicTranslate) return;
     const timer = setTimeout(() => {
       applyGoogleTranslation(language, true);
     }, 150);
     return () => clearTimeout(timer);
-  }, [scannedProduct, notAgroInfo, errorMsg, language]);
+  }, [scannedProduct, matchedCatalog.length, language]);
 
   // Live barcode detection loop while camera modal is open (when browser supports BarcodeDetector)
   useEffect(() => {
@@ -145,7 +149,7 @@ const ProductScanner: React.FC = () => {
         if (codes && codes.length > 0 && codes[0].rawValue) {
           const detectedVal = String(codes[0].rawValue).trim();
           setBarcode(detectedVal);
-          setLiveBarcodeStatus(`Detected code: ${detectedVal}`);
+          setLiveBarcodeStatus(`${st.detectedCodePrefix}: ${detectedVal}`);
           // Also capture current video frame so Gemini can inspect the package alongside the barcode
           const captured = captureFrameDataUrl();
           closeCameraDialog();
@@ -182,7 +186,7 @@ const ProductScanner: React.FC = () => {
     setCameraOpen(true);
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError('Live camera streaming is not supported in this browser. Please use "Upload / Take Photo" below.');
+      setCameraError(st.cameraUnsupported);
       return;
     }
 
@@ -199,8 +203,8 @@ const ProductScanner: React.FC = () => {
     } catch (err: any) {
       setCameraError(
         err?.name === 'NotAllowedError'
-          ? 'Camera permission was blocked. Allow camera access or use "Upload / Take Photo" below.'
-          : 'Could not start live camera. Please use "Upload / Take Photo" below.'
+          ? st.cameraBlocked
+          : st.cameraStartFailed
       );
     }
   };
@@ -220,7 +224,7 @@ const ProductScanner: React.FC = () => {
   const handleCaptureFromCamera = async () => {
     const dataUrl = captureFrameDataUrl();
     if (!dataUrl) {
-      setCameraError('Camera frame is not ready yet. Please wait a second or upload a photo.');
+      setCameraError(st.frameNotReady);
       return;
     }
     setMimeType('image/jpeg');
@@ -275,7 +279,7 @@ const ProductScanner: React.FC = () => {
     const finalImage = overrideImage !== undefined ? overrideImage : imageBase64;
 
     if (!finalImage && !finalQuery && !finalBarcode) {
-      setErrorMsg('Please open the camera, upload a product photo, or enter a fertilizer name / barcode.');
+      setErrorMsg(st.missingInputError);
       return;
     }
 
@@ -356,7 +360,7 @@ const ProductScanner: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div dir={language === 'ur' ? 'rtl' : 'ltr'} className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       <BackButton />
 
       {/* Header Banner */}
@@ -364,13 +368,13 @@ const ProductScanner: React.FC = () => {
         <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 space-y-2">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-[#16A34A] text-white uppercase tracking-wider shadow-sm">
-            <ScanLine className="w-3.5 h-3.5" aria-hidden="true" /> Smart Fertilizer &amp; Input Verification
+            <ScanLine className="w-3.5 h-3.5" aria-hidden="true" /> {st.badge}
           </span>
           <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white flex items-center gap-2">
-            <span>📷 {t('product_scanner')}</span>
+            <span>📷 {t('product_scanner') || st.title}</span>
           </h1>
           <p className="text-xs sm:text-sm text-[#94A3B8] font-medium max-w-2xl">
-            Before buying any fertilizer, pesticide, or seed pack, scan its bag label or barcode to instantly inspect NPK formula, dosage per acre, suitable crops, genuine MRP, and safety tips.
+            {st.subtitle}
           </p>
         </div>
       </div>
@@ -384,12 +388,12 @@ const ProductScanner: React.FC = () => {
             className="btn-primary !py-4 rounded-2xl text-xs sm:text-sm font-black shadow-md flex items-center justify-center gap-2 cursor-pointer"
           >
             <Camera className="w-5 h-5" aria-hidden="true" />
-            <span>Open Live Camera Scanner</span>
+            <span>{st.openCameraBtn}</span>
           </button>
 
           <label className="bg-[#F8FAFC] hover:bg-emerald-50 text-[#101828] border-2 border-dashed border-[#16A34A]/50 hover:border-[#16A34A] rounded-2xl py-4 px-4 text-xs sm:text-sm font-black flex items-center justify-center gap-2 cursor-pointer transition">
             <Upload className="w-5 h-5 text-[#16A34A]" aria-hidden="true" />
-            <span>{imagePreview ? 'Change Product Photo' : 'Upload / Capture Bag Photo'}</span>
+            <span>{imagePreview ? st.changePhotoBtn : st.uploadPhotoBtn}</span>
             <input
               type="file"
               accept="image/*"
@@ -405,15 +409,15 @@ const ProductScanner: React.FC = () => {
             <div className="flex items-center gap-4">
               <img
                 src={imagePreview}
-                alt="Scanned fertilizer or product packaging preview"
+                alt={st.photoReadyTitle}
                 className="w-24 h-24 rounded-2xl object-cover border-2 border-[#16A34A] shadow-sm"
               />
               <div className="space-y-1 text-left">
                 <span className="text-xs font-black text-[#101828] block">
-                  Product Packaging Ready to Scan
+                  {st.photoReadyTitle}
                 </span>
                 <p className="text-[11px] text-[#64748B]">
-                  Click &ldquo;Scan &amp; Show Product Details&rdquo; below to extract NPK nutrients, dosage &amp; authenticity info.
+                  {st.photoReadyHint}
                 </p>
               </div>
             </div>
@@ -423,7 +427,7 @@ const ProductScanner: React.FC = () => {
               className="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 px-3 py-2 rounded-xl border border-rose-200 flex items-center gap-1 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Clear</span>
+              <span>{st.clearBtn}</span>
             </button>
           </div>
         )}
@@ -432,10 +436,10 @@ const ProductScanner: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="product-scan-query" className="block text-xs font-bold text-[#101828] mb-1">
-                Fertilizer / Agro-Product Name (Optional with Photo)
+                {st.queryLabel}
               </label>
               <p id="product-scan-query-hint" className="text-[11px] text-[#64748B] mb-1.5">
-                Type bag name if photo is blurry (e.g. DAP 18-46-0, Urea, NPK 19-19-19)
+                {st.queryHint}
               </p>
               <div className="relative">
                 <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5" aria-hidden="true" />
@@ -445,7 +449,7 @@ const ProductScanner: React.FC = () => {
                   aria-describedby="product-scan-query-hint"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="e.g. IFFCO Nano Urea, DAP, MOP..."
+                  placeholder={st.queryPlaceholder}
                   className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl pl-10 pr-4 py-3 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
                 />
               </div>
@@ -453,10 +457,10 @@ const ProductScanner: React.FC = () => {
 
             <div>
               <label htmlFor="product-scan-barcode" className="block text-xs font-bold text-[#101828] mb-1">
-                Barcode / QR / Batch Number (Optional)
+                {st.barcodeLabel}
               </label>
               <p id="product-scan-barcode-hint" className="text-[11px] text-[#64748B] mb-1.5">
-                Auto-filled by live camera barcode scanner or entered manually
+                {st.barcodeHint}
               </p>
               <input
                 id="product-scan-barcode"
@@ -464,7 +468,7 @@ const ProductScanner: React.FC = () => {
                 aria-describedby="product-scan-barcode-hint"
                 value={barcode}
                 onChange={(e) => setBarcode(e.target.value)}
-                placeholder="e.g. 8901234567890 or FCO batch code"
+                placeholder={st.barcodePlaceholder}
                 className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl px-4 py-3 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
               />
             </div>
@@ -476,14 +480,14 @@ const ProductScanner: React.FC = () => {
             className="w-full btn-primary !py-4 rounded-2xl text-sm font-black shadow-lg cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Sparkles className={`w-4 h-4 text-amber-300 ${scanning ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>{scanning ? 'Analyzing Product Label...' : 'Scan & Show Product Details'}</span>
+            <span>{scanning ? st.scanningBtn : st.scanBtn}</span>
           </button>
         </form>
 
         {/* Quick Popular Fertilizer Buttons */}
         <div className="pt-2 border-t border-[#E2E8F0] space-y-2">
           <span className="text-[11px] font-extrabold text-[#64748B] uppercase tracking-wider block">
-            Quick Check Common Fertilizers &amp; Inputs:
+            {st.quickCheckLabel}
           </span>
           <div className="flex flex-wrap gap-2">
             {POPULAR_FERTILIZERS.map((item) => (
@@ -519,10 +523,10 @@ const ProductScanner: React.FC = () => {
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
               <span className="text-[11px] font-black uppercase bg-rose-100 text-rose-800 border border-rose-200 px-3 py-1 rounded-full inline-block">
-                Product Label Not Detected
+                {st.notAgroBadge}
               </span>
               <h2 className="text-xl font-black text-rose-950">
-                Detected: {notAgroInfo.detectedObject}
+                {st.detectedPrefix}: {notAgroInfo.detectedObject}
               </h2>
             </div>
             <AlertTriangle className="w-8 h-8 text-rose-600 shrink-0" aria-hidden="true" />
@@ -539,15 +543,15 @@ const ProductScanner: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 {scannedProduct.category && (
                   <span className="text-[10px] font-black uppercase bg-emerald-100 text-[#15803D] border border-emerald-200 px-2.5 py-1 rounded-full">
-                    {scannedProduct.category.replace('_', ' ')}
+                    {st.categories[String(scannedProduct.category).toUpperCase()] || scannedProduct.category.replace('_', ' ')}
                   </span>
                 )}
                 {scannedProduct.brand && (
                   <span className="text-[10px] font-black uppercase bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full">
-                    Brand: {scannedProduct.brand}
+                    {st.brandLabel}: {scannedProduct.brand}
                   </span>
                 )}
-                {scannedProduct.source && (
+                {language === 'en' && scannedProduct.source && (
                   <span className="text-[10px] font-bold bg-slate-100 text-[#64748B] px-2.5 py-1 rounded-full">
                     {scannedProduct.source}
                   </span>
@@ -573,10 +577,10 @@ const ProductScanner: React.FC = () => {
             <div className="bg-emerald-50/80 border border-emerald-200 p-4 rounded-2xl space-y-1.5">
               <h3 className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
                 <FlaskConical className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
-                <span>NPK / Active Composition</span>
+                <span>{st.npkTitle}</span>
               </h3>
               <p className="text-sm font-black text-[#15803D]">
-                {scannedProduct.npkOrActiveIngredient || 'See packaging label'}
+                {scannedProduct.npkOrActiveIngredient || st.seeLabelFallback}
               </p>
               {scannedProduct.compositionDetails && (
                 <p className="text-xs text-emerald-900 leading-relaxed">
@@ -588,14 +592,14 @@ const ProductScanner: React.FC = () => {
             <div className="bg-amber-50/80 border border-amber-200 p-4 rounded-2xl space-y-1.5">
               <h3 className="text-xs font-black text-amber-950 flex items-center gap-1.5">
                 <IndianRupee className="w-4 h-4 text-amber-700" aria-hidden="true" />
-                <span>Estimated MRP &amp; Label Info</span>
+                <span>{st.mrpTitle}</span>
               </h3>
               <p className="text-sm font-black text-amber-900">
-                {scannedProduct.estimatedMarketPrice || 'Verify printed MRP on bag'}
+                {scannedProduct.estimatedMarketPrice || st.mrpFallback}
               </p>
               {scannedProduct.detectedBarcodeOrBatch && (
                 <p className="text-xs text-amber-800">
-                  <strong>Barcode / Batch / Pack:</strong> {scannedProduct.detectedBarcodeOrBatch}
+                  <strong>{st.barcodeBatchLabel}:</strong> {scannedProduct.detectedBarcodeOrBatch}
                 </p>
               )}
             </div>
@@ -603,14 +607,14 @@ const ProductScanner: React.FC = () => {
             <div className="bg-blue-50/80 border border-blue-200 p-4 rounded-2xl space-y-1.5">
               <h3 className="text-xs font-black text-blue-950 flex items-center gap-1.5">
                 <Sprout className="w-4 h-4 text-blue-600" aria-hidden="true" />
-                <span>Recommended Dosage &amp; Application</span>
+                <span>{st.dosageTitle}</span>
               </h3>
               <p className="text-xs text-blue-900 font-semibold leading-relaxed">
                 {scannedProduct.recommendedDosage}
               </p>
               {scannedProduct.bestApplicationStage && (
                 <p className="text-[11px] text-blue-800">
-                  <strong>Best Stage:</strong> {scannedProduct.bestApplicationStage}
+                  <strong>{st.bestStageLabel}:</strong> {scannedProduct.bestApplicationStage}
                 </p>
               )}
             </div>
@@ -618,7 +622,7 @@ const ProductScanner: React.FC = () => {
             <div className="bg-[#F8FAFC] border border-[#CBD5E1] p-4 rounded-2xl space-y-2">
               <h3 className="text-xs font-black text-[#101828] flex items-center gap-1.5">
                 <Info className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
-                <span>Suitable Crops</span>
+                <span>{st.suitableCropsTitle}</span>
               </h3>
               <div className="flex flex-wrap gap-1.5">
                 {(scannedProduct.suitableCrops || []).map((crop) => (
@@ -632,7 +636,7 @@ const ProductScanner: React.FC = () => {
               </div>
               {scannedProduct.compatibilityNotes && (
                 <p className="text-[11px] text-[#475569] pt-1">
-                  <strong>Mixing Rule:</strong> {scannedProduct.compatibilityNotes}
+                  <strong>{st.mixingRuleLabel}:</strong> {scannedProduct.compatibilityNotes}
                 </p>
               )}
             </div>
@@ -643,7 +647,7 @@ const ProductScanner: React.FC = () => {
             <div className="bg-rose-50/70 border border-rose-200 p-4 rounded-2xl space-y-2">
               <h3 className="text-xs font-black text-rose-950 flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-rose-600" aria-hidden="true" />
-                <span>Farmer Safety &amp; Storage Precautions</span>
+                <span>{st.safetyTitle}</span>
               </h3>
               <ul className="space-y-1 text-xs text-rose-900">
                 {(scannedProduct.safetyAndPrecautions || []).map((tip, idx) => (
@@ -658,7 +662,7 @@ const ProductScanner: React.FC = () => {
             <div className="bg-emerald-50/70 border border-emerald-200 p-4 rounded-2xl space-y-2">
               <h3 className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
-                <span>How to Verify Original Product</span>
+                <span>{st.authenticityTitle}</span>
               </h3>
               <ul className="space-y-1 text-xs text-emerald-900">
                 {(scannedProduct.authenticityCheckTips || []).map((tip, idx) => (
@@ -676,19 +680,17 @@ const ProductScanner: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="font-black text-sm sm:text-base">
-                  Buy Through AgriSmart Verified Shops
+                  {st.buySectionTitle}
                 </h3>
                 <p className="text-xs text-[#94A3B8]">
-                  {matchedCatalog.length > 0
-                    ? `Found ${matchedCatalog.length} matching product(s) in AgriSmart District Catalog.`
-                    : 'Browse all verified Fertilizers, Seeds & Pesticides available in your district.'}
+                  {matchedCatalog.length > 0 ? st.buyMatchedDesc : st.buyDefaultDesc}
                 </p>
               </div>
               <Link
                 to="/fertilizers"
                 className="bg-amber-400 hover:bg-amber-500 text-gray-950 font-black px-4 py-2.5 rounded-xl text-xs transition inline-flex items-center justify-center shrink-0"
               >
-                Open Fertilizers Store
+                {st.openStoreBtn}
               </Link>
             </div>
 
@@ -722,12 +724,12 @@ const ProductScanner: React.FC = () => {
                         {isAdded ? (
                           <>
                             <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Added</span>
+                            <span>{st.addedBtn}</span>
                           </>
                         ) : (
                           <>
                             <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{isAuthenticated ? 'Add' : 'Login to Buy'}</span>
+                            <span>{isAuthenticated ? st.addBtn : st.loginToBuyBtn}</span>
                           </>
                         )}
                       </button>
@@ -763,12 +765,12 @@ const ProductScanner: React.FC = () => {
           <div className="flex items-center justify-between gap-3">
             <h1 id="camera-scanner-title" className="text-lg font-black text-white flex items-center gap-2">
               <Camera className="w-5 h-5 text-[#22C55E]" aria-hidden="true" />
-              <span>Scan Fertilizer Bag or Barcode</span>
+              <span>{st.modalTitle}</span>
             </h1>
             <button
               type="button"
               onClick={closeCameraDialog}
-              aria-label="Close live camera scanner"
+              aria-label={st.closeCameraAria}
               className="p-2 rounded-full bg-[#1E293B] hover:bg-[#334155] text-white cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -776,7 +778,7 @@ const ProductScanner: React.FC = () => {
           </div>
 
           <p className="text-xs text-[#94A3B8]">
-            Point your camera at the fertilizer bag front label, NPK numbers, or barcode, then tap &ldquo;Capture &amp; Scan&rdquo;.
+            {st.modalDesc}
           </p>
 
           <div className="relative rounded-2xl overflow-hidden bg-black aspect-video border border-[#334155] flex items-center justify-center">
@@ -816,14 +818,14 @@ const ProductScanner: React.FC = () => {
               className="flex-1 btn-primary !py-3.5 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
             >
               <ScanLine className="w-4 h-4" aria-hidden="true" />
-              <span>Capture &amp; Scan Product</span>
+              <span>{st.captureBtn}</span>
             </button>
             <button
               type="button"
               onClick={closeCameraDialog}
               className="bg-[#1E293B] hover:bg-[#334155] text-white font-bold px-5 py-3.5 rounded-2xl text-xs cursor-pointer"
             >
-              Cancel
+              {st.cancelBtn}
             </button>
           </div>
         </div>

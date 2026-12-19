@@ -641,6 +641,74 @@ const AI_LANGUAGE_NAMES = {
   ur: 'Urdu (اردو)'
 };
 
+const SCANNER_MESSAGES = {
+  en: {
+    missingInput: 'Please capture/upload a fertilizer or product photo, scan a barcode, or enter a product name.',
+    photoRetry: 'Could not read the product label clearly right now. Please retake a well-lit photo or type the fertilizer name.',
+    unrecognized: 'This barcode or product name could not be verified as a known fertilizer or agro-input. Please capture a clear photo of the bag/bottle front label.'
+  },
+  te: {
+    missingInput: 'దయచేసి ఎరువు/ఉత్పత్తి ఫోటో తీయండి లేదా అప్‌లోడ్ చేయండి, బార్‌కోడ్ స్కాన్ చేయండి లేదా పేరు నమోదు చేయండి.',
+    photoRetry: 'ప్రస్తుతం ఉత్పత్తి లేబుల్‌ను స్పష్టంగా చదవలేకపోయాము. మంచి వెలుతురులో ఫోటో తీయండి లేదా ఎరువు పేరు టైప్ చేయండి.',
+    unrecognized: 'ఈ బార్‌కోడ్ లేదా పేరు తెలిసిన ఎరువు/వ్యవసాయ ఉత్పత్తిగా నిర్ధారించబడలేదు. దయచేసి బస్తా లేదా బాటిల్ ముందు లేబుల్ ఫోటో తీయండి.'
+  },
+  hi: {
+    missingInput: 'कृपया खाद या उत्पाद की फोटो खींचें/अपलोड करें, बारकोड स्कैन करें, या उत्पाद का नाम दर्ज करें।',
+    photoRetry: 'अभी उत्पाद लेबल स्पष्ट पढ़ा नहीं जा सका। कृपया अच्छी रोशनी में दोबारा फोटो लें या खाद का नाम टाइप करें।',
+    unrecognized: 'यह बारकोड या उत्पाद नाम किसी ज्ञात खाद या कृषि उत्पाद से मेल नहीं खाता। कृपया पैकेट/बोतल के सामने के लेबल की स्पष्ट फोटो लें।'
+  },
+  ta: {
+    missingInput: 'உரம் அல்லது தயாரிப்பு புகைப்படத்தை எடுக்கவும்/பதிவேற்றவும், பார்கோடை ஸ்கேன் செய்யவும் அல்லது பெயரை உள்ளிடவும்.',
+    photoRetry: 'தயாரிப்பு லேபிளை தெளிவாக படிக்க முடியவில்லை. வெளிச்சத்தில் மீண்டும் புகைப்படம் எடுக்கவும் அல்லது பெயரை உள்ளிடவும்.',
+    unrecognized: 'இந்த பார்கோடு அல்லது தயாரிப்பு பெயர் அறியப்பட்ட விவசாய உரமாக உறுதிப்படுத்தப்படவில்லை. தயவுசெய்து பையின் முன் லேபிளை புகைப்படம் எடுக்கவும்.'
+  },
+  kn: {
+    missingInput: 'ದಯವಿಟ್ಟು ರಸಗೊಬ್ಬರ ಅಥವಾ ಉತ್ಪನ್ನದ ಫೋಟೋ ತೆಗೆಯಿರಿ/ಅಪ್‌ಲೋಡ್ ಮಾಡಿ, ಬಾರ್‌ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಅಥವಾ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.',
+    photoRetry: 'ಪ್ರಸ್ತುತ ಉತ್ಪನ್ನ ಲೇಬಲ್ ಸ್ಪಷ್ಟವಾಗಿ ಓದಲಾಗಲಿಲ್ಲ. ಉತ್ತಮ ಬೆಳಕಿನಲ್ಲಿ ಮತ್ತೆ ಫೋಟೋ ತೆಗೆಯಿರಿ ಅಥವಾ ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ.',
+    unrecognized: 'ಈ ಬಾರ್‌ಕೋಡ್ ಅಥವಾ ಹೆಸರನ್ನು ತಿಳಿದ ರಸಗೊಬ್ಬರ/ಕೃಷಿ ಉತ್ಪನ್ನವಾಗಿ ದೃಢೀಕರಿಸಲಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಚೀಲದ ಮುಂಭಾಗದ ಲೇಬಲ್ ಫೋಟೋ ತೆಗೆಯಿರಿ.'
+  },
+  ml: {
+    missingInput: 'ദയവായി വളം/ഉൽപ്പന്ന ഫോട്ടോ എടുക്കുക അല്ലെങ്കിൽ അപ്‌ലോഡ് ചെയ്യുക, ബാർകോഡ് സ്കാൻ ചെയ്യുക, അല്ലെങ്കിൽ പേര് നൽകുക.',
+    photoRetry: 'ഉൽപ്പന്ന ലേബൽ വ്യക്തമായി വായിക്കാൻ കഴിഞ്ഞില്ല. നല്ല വെളിച്ചത്തിൽ വീണ്ടും ഫോട്ടോ എടുക്കുകയോ പേര് ടൈപ്പ് ചെയ്യുകയോ ചെയ്യുക.',
+    unrecognized: 'ഈ ബാർകോഡ് അല്ലെങ്കിൽ പേര് അറിയപ്പെടുന്ന കാർഷിക വളമായി സ്ഥിരീകരിക്കാനായില്ല. ദയവായി പായ്ക്കറ്റിന്റെ മുൻവശത്തെ ലേബൽ ഫോട്ടോ എടുക്കുക.'
+  },
+  mr: {
+    missingInput: 'कृपया खत किंवा उत्पादनाचा फोटो काढा/अपलोड करा, बारकोड स्कॅन करा किंवा नाव प्रविष्ट करा.',
+    photoRetry: 'उत्पादन लेबल स्पष्ट वाचता आले नाही. कृपया चांगल्या प्रकाशात पुन्हा फोटो काढा किंवा खताचे नाव टाइप करा.',
+    unrecognized: 'हा बारकोड किंवा नाव ज्ञात खत किंवा कृषी उत्पादन म्हणून पडताळता आले नाही. कृपया पिशवीच्या समोरील लेबलचा स्पष्ट फोटो काढा.'
+  },
+  bn: {
+    missingInput: 'অনুগ্রহ করে সার বা পণ্যের ছবি তুলুন/আপলোড করুন, বারকোড স্ক্যান করুন অথবা পণ্যের নাম লিখুন।',
+    photoRetry: 'এই মুহূর্তে পণ্যের লেবেলটি স্পষ্ট পড়া যায়নি। ভালো আলোতে আবার ছবি তুলুন বা নাম লিখুন।',
+    unrecognized: 'এই বারকোড বা পণ্যের নাম কোনো পরিচিত সার বা কৃষি পণ্য হিসেবে যাচাই করা যায়নি। অনুগ্রহ করে প্যাকেটের সামনের লেবেলের স্পষ্ট ছবি তুলুন।'
+  },
+  gu: {
+    missingInput: 'કૃપા કરીને ખાતર/પ્રોડક્ટનો ફોટો લો અથવા અપલોડ કરો, બારકોડ સ્કેન કરો અથવા નામ દાખલ કરો.',
+    photoRetry: 'હાલમાં પ્રોડક્ટનું લેબલ સ્પષ્ટ વાંચી શકાયું નથી. કૃપા કરીને પૂરતા અજવાળામાં ફરી ફોટો લો અથવા નામ લખો.',
+    unrecognized: 'આ બારકોડ અથવા નામ જાણીતા ખાતર કે કૃષિ ઉત્પાદન તરીકે ચકાસી શકાયું નથી. કૃપા કરીને થેલીના આગળના લેબલનો સ્પષ્ટ ફોટો લો.'
+  },
+  pa: {
+    missingInput: 'ਕਿਰਪਾ ਕਰਕੇ ਖਾਦ ਜਾਂ ਉਤਪਾਦ ਦੀ ਫੋਟੋ ਖਿੱਚੋ/ਅੱਪਲੋਡ ਕਰੋ, ਬਾਰਕੋਡ ਸਕੈਨ ਕਰੋ ਜਾਂ ਨਾਮ ਦਰਜ ਕਰੋ।',
+    photoRetry: 'ਇਸ ਵੇਲੇ ਉਤਪਾਦ ਲੇਬਲ ਸਾਫ਼ ਨਹੀਂ ਪੜ੍ਹਿਆ ਜਾ ਸਕਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਚੰਗੀ ਰੋਸ਼ਨੀ ਵਿੱਚ ਦੁਬਾਰਾ ਫੋਟੋ ਖਿੱਚੋ ਜਾਂ ਨਾਮ ਲਿਖੋ।',
+    unrecognized: 'ਇਹ ਬਾਰਕੋਡ ਜਾਂ ਨਾਮ ਕਿਸੇ ਜਾਣੀਆਂ-ਪਛਾਣੀਆਂ ਖਾਦਾਂ ਵਿੱਚੋਂ ਪੁਸ਼ਟ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਬੋਰੀ ਦੇ ਅਗਲੇ ਲੇਬਲ ਦੀ ਸਾਫ਼ ਫੋਟੋ ਖਿੱਚੋ।'
+  },
+  or: {
+    missingInput: 'ଦୟାକରି ସାର କିମ୍ବା ଉତ୍ପାଦର ଫଟୋ ଉଠାନ୍ତୁ/ଅପଲୋଡ୍ କରନ୍ତୁ, ବାରକୋଡ୍ ସ୍କାନ୍ କରନ୍ତୁ କିମ୍ବା ନାମ ଲେଖନ୍ତୁ।',
+    photoRetry: 'ବର୍ତ୍ତମାନ ଉତ୍ପାଦ ଲେବଲ୍ ସ୍ପଷ୍ଟ ପଢ଼ିହେଲା ନାହିଁ। ଭଲ ଆଲୋକରେ ପୁଣି ଫଟୋ ଉଠାନ୍ତୁ କିମ୍ବା ନାମ ଟାଇପ୍ କରନ୍ତୁ।',
+    unrecognized: 'ଏହି ବାରକୋଡ୍ କିମ୍ବା ନାମ କୌଣସି ଜଣାଶୁଣା ସାର କିମ୍ବା କୃଷି ଉତ୍ପାଦ ଭାବେ ଯାଞ୍ଚ ହୋଇପାରିଲା ନାହିଁ। ଦୟାକରି ବସ୍ତାର ସାମ୍ନା ଲେବଲ୍ର ସ୍ପଷ୍ଟ ଫଟୋ ଉଠାନ୍ତୁ।'
+  },
+  as: {
+    missingInput: 'অনুগ্ৰহ কৰি সাৰ বা সামগ্ৰীৰ ফটো তোলক/আপলোড কৰক, বাৰক’ড স্কেন কৰক বা নাম লিখক।',
+    photoRetry: 'এই মুহূৰ্তত সামগ্ৰীৰ লেবেল স্পষ্টকৈ পঢ়িব পৰা নগ’ল। ভাল পোহৰত পুনৰ ফটো তোলক বা নাম লিখক।',
+    unrecognized: 'এই বাৰক’ড বা নাম কোনো জনা সাৰ বা কৃষি সামগ্ৰী হিচাপে নিশ্চিত কৰিব পৰা নগ’ল। অনুগ্ৰহ কৰি বেগৰ সন্মুখৰ লেবেলৰ স্পষ্ট ফটো তোলক।'
+  },
+  ur: {
+    missingInput: 'براہ کرم کھاد یا پروڈکٹ کی تصویر لیں/اپ لوڈ کریں، بارکوڈ اسکین کریں یا نام درج کریں۔',
+    photoRetry: 'اس وقت پروڈکٹ کا لیبل واضح نہیں پڑھا جا سکا۔ براہ کرم اچھی روشنی میں دوبارہ تصویر لیں یا نام ٹائپ کریں۔',
+    unrecognized: 'یہ بارکوڈ یا نام کسی معروف کھاد یا زرعی مصنوعات کے طور پر تصدیق نہیں ہو سکا۔ براہ کرم بیگ کے سامنے والے لیبل کی واضح تصویر لیں۔'
+  }
+};
+
 // @desc    AI Fertilizer & Agro-Product Scanner (Label, Bag/Bottle Photo & Barcode)
 // @route   POST /api/ai/scan-product
 // @access  Private
@@ -662,11 +730,12 @@ exports.scanProduct = async (req, res) => {
     const hasImage = Boolean(imageBase64 && typeof imageBase64 === 'string');
     const langCode = String(language || 'en').trim().toLowerCase();
     const targetLanguageName = AI_LANGUAGE_NAMES[langCode] || 'English';
+    const localMsgs = SCANNER_MESSAGES[langCode] || SCANNER_MESSAGES.en;
 
     if (!hasImage && !cleanBarcode && !cleanQuery) {
       return res.status(400).json({
         success: false,
-        message: 'Please capture/upload a fertilizer or product photo, scan a barcode, or enter a product name.'
+        message: localMsgs.missingInput
       });
     }
 
@@ -686,31 +755,31 @@ Inputs provided:
 MANDATORY INSTRUCTIONS:
 1. SUBJECT & AUTHENTICITY VERIFICATION (DO NOT INVENT DATA):
 ${hasImage ? `- Examine the image carefully. If it is clearly NOT an agricultural product, fertilizer, pesticide, seed packet, soil conditioner, or farm input (for example: selfie, animal, car, blank wall, notebook, random receipt, or fake/blank bag with no identifiable agro label):
-Set "isAgroProduct": false, "detectedObject": "<what is actually in the photo in ${targetLanguageName}>", and "rejectionReason": "<Clear rejection message written in ${targetLanguageName} explaining it is not an agricultural product and asking to scan the front product label>"` : `- No photo is attached. If the barcode or product name is unknown, fake, random numbers (e.g. 9999999999), gibberish, or NOT a real agricultural fertilizer/pesticide/seed/farm input:
-NEVER guess or invent a fertilizer! Set "isAgroProduct": false, "detectedObject": "<scanned code or query>", and "rejectionReason": "<Message in ${targetLanguageName} explaining this barcode/name could not be verified as a real agricultural product and asking for a photo of the front label>"`}
+Set "isAgroProduct": false, "detectedObject": "<what is actually in the photo in ${targetLanguageName}>", and "rejectionReason": "<Clear rejection message written ONLY in ${targetLanguageName} explaining it is not an agricultural product and asking to scan the front product label>"` : `- No photo is attached. If the barcode or product name is unknown, fake, random numbers (e.g. 9999999999), gibberish, or NOT a real agricultural fertilizer/pesticide/seed/farm input:
+NEVER guess or invent a fertilizer! Set "isAgroProduct": false, "detectedObject": "<scanned code or query>", and "rejectionReason": "<Message written ONLY in ${targetLanguageName} explaining this barcode/name could not be verified as a real agricultural product and asking for a photo of the front label>"`}
 2. ONLY IF it IS a real agricultural product:
 - Read any visible brand, NPK ratio (e.g. 46% N, 18-46-0, 19-19-19), active ingredient, MRP, batch/FCO number, net weight, or barcode/QR from the packaging.
-- Write ALL text values ("productName", "detectedObject", "npkOrActiveIngredient", "compositionDetails", "description", "suitableCrops", "recommendedDosage", "bestApplicationStage", "estimatedMarketPrice", "safetyAndPrecautions", "compatibilityNotes", "authenticityCheckTips") in natural, farmer-friendly **${targetLanguageName}**, while keeping standard numbers/units/symbols (like 18-46-0, 46% N, ₹, kg, ml/L, FCO) clear and keeping JSON keys strictly in English.
+- STRICT LANGUAGE RULE: Write EVERY descriptive text field ("productName", "detectedObject", "brand", "npkOrActiveIngredient", "compositionDetails", "detectedBarcodeOrBatch", "description", "suitableCrops", "recommendedDosage", "bestApplicationStage", "estimatedMarketPrice", "safetyAndPrecautions", "compatibilityNotes", "authenticityCheckTips") ONLY in **${targetLanguageName}**! Do NOT include English explanations or English fallback phrases like "Not visible on label" when ${targetLanguageName} is not English — write that phrase in ${targetLanguageName} too! Keep only numeric formulas/units/currency (18-46-0, 46% N, ₹, kg, ml/L) and the JSON keys + "category" enum in English.
 
 Respond with valid JSON ONLY matching this exact schema:
 {
   "isAgroProduct": true,
-  "detectedObject": "<Brief label of what was scanned>",
+  "detectedObject": "<Brief label in ${targetLanguageName}>",
   "rejectionReason": null,
-  "productName": "<Full Product Name, e.g. Neem Coated Urea (46% N)>",
-  "brand": "<Brand or Common Manufacturers>",
+  "productName": "<Full Product Name in ${targetLanguageName}>",
+  "brand": "<Brand Name in ${targetLanguageName}>",
   "category": "<FERTILIZER | PESTICIDE | FUNGICIDE | HERBICIDE | MICRONUTRIENT | SEED | BIO_FERTILIZER>",
-  "npkOrActiveIngredient": "<Exact NPK or Active Chemical Concentration>",
-  "compositionDetails": "<Detailed chemical/nutrient contents>",
-  "detectedBarcodeOrBatch": "<Barcode, FCO code, pack size, or printed MRP if visible, otherwise 'Not visible on label'>",
-  "description": "<Clear 2-sentence explanation of how this helps the crop>",
-  "suitableCrops": ["<Crop 1>", "<Crop 2>", "<Crop 3>", "<Crop 4>"],
-  "recommendedDosage": "<Exact dosage per acre / per litre of water and application method>",
-  "bestApplicationStage": "<Growth stage & timing to apply>",
-  "estimatedMarketPrice": "<Typical Indian MRP / Govt subsidized price range>",
-  "safetyAndPrecautions": ["<Precaution 1>", "<Precaution 2>", "<Precaution 3>"],
-  "compatibilityNotes": "<What inputs it can/cannot be mixed with>",
-  "authenticityCheckTips": ["<How farmer verifies genuine product 1>", "<Tip 2>"]
+  "npkOrActiveIngredient": "<Exact NPK or Active Chemical Concentration in ${targetLanguageName}>",
+  "compositionDetails": "<Detailed chemical/nutrient contents in ${targetLanguageName}>",
+  "detectedBarcodeOrBatch": "<Barcode, FCO code, pack size, or printed MRP if visible, otherwise write 'Not visible on label' translated into ${targetLanguageName}>",
+  "description": "<Clear 2-sentence explanation in ${targetLanguageName}>",
+  "suitableCrops": ["<Crop 1 in ${targetLanguageName}>", "<Crop 2>", "<Crop 3>", "<Crop 4>"],
+  "recommendedDosage": "<Exact dosage per acre / per litre of water in ${targetLanguageName}>",
+  "bestApplicationStage": "<Growth stage & timing in ${targetLanguageName}>",
+  "estimatedMarketPrice": "<Typical Indian MRP / Govt subsidized price range in ${targetLanguageName}>",
+  "safetyAndPrecautions": ["<Precaution 1 in ${targetLanguageName}>", "<Precaution 2>", "<Precaution 3>"],
+  "compatibilityNotes": "<Mixing compatibility notes in ${targetLanguageName}>",
+  "authenticityCheckTips": ["<Authenticity tip 1 in ${targetLanguageName}>", "<Tip 2>"]
 }`;
 
       const aiResult = await callGeminiAi(prompt, imageBase64, mimeType);
@@ -719,10 +788,8 @@ Respond with valid JSON ONLY matching this exact schema:
           return res.json({
             success: true,
             isAgroProduct: false,
-            detectedObject: aiResult.data.detectedObject || 'Non-agricultural item',
-            message:
-              aiResult.data.rejectionReason ||
-              'The scanned photo does not look like a fertilizer, pesticide, or seed product. Please point the camera at the product front label or barcode.',
+            detectedObject: aiResult.data.detectedObject || cleanBarcode || cleanQuery || 'Non-agricultural item',
+            message: aiResult.data.rejectionReason || localMsgs.unrecognized,
             source: `GEMINI_AI_VISION (${aiResult.modelUsed})`
           });
         }
@@ -743,7 +810,7 @@ Respond with valid JSON ONLY matching this exact schema:
         return res.json({
           success: false,
           isAgroProduct: false,
-          message: 'Could not read the product label clearly right now. Please retake a well-lit photo or type the fertilizer name (e.g. Urea, DAP, NPK 19-19-19).'
+          message: localMsgs.photoRetry
         });
       }
 
@@ -763,9 +830,8 @@ Respond with valid JSON ONLY matching this exact schema:
         return res.json({
           success: true,
           isAgroProduct: false,
-          detectedObject: cleanBarcode || cleanQuery || 'Unrecognized product or code',
-          message:
-            'This barcode or product name could not be verified as a known fertilizer or agro-input. Please capture a clear photo of the bag/bottle front label or search a standard input (e.g. Urea, DAP 18-46-0, MOP, NPK 19-19-19).',
+          detectedObject: cleanBarcode || cleanQuery || '---',
+          message: localMsgs.unrecognized,
           source: 'AGRISMART_PRODUCT_ENGINE'
         });
       }
