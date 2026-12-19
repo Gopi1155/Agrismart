@@ -80,6 +80,15 @@ export interface PredictiveDiseaseStrings {
   cameraBlocked: string;
   cameraStartFailed: string;
   frameNotReady: string;
+  // Voice speech input
+  voiceCropAria: string;
+  voiceSymptomsAria: string;
+  voiceStopAria: string;
+  voiceListening: string;
+  voiceUnsupported: string;
+  voicePermissionDenied: string;
+  voiceNoSpeech: string;
+  voiceGenericError: string;
   riskLevels: Record<string, string>;
   severityLevels: Record<string, string>;
   trendLabels: Record<string, string>;
@@ -164,6 +173,14 @@ const en: PredictiveDiseaseStrings = {
   cameraBlocked: 'Camera permission was blocked. Allow camera access or use "Upload / Capture Leaf Photo".',
   cameraStartFailed: 'Could not start live camera. Please use "Upload / Capture Leaf Photo".',
   frameNotReady: 'Camera frame is not ready yet. Please wait a second and try again.',
+  voiceCropAria: 'Speak crop or leaf name',
+  voiceSymptomsAria: 'Speak observed leaf or plant symptoms',
+  voiceStopAria: 'Stop voice input',
+  voiceListening: 'Listening... speak clearly in your selected language.',
+  voiceUnsupported: 'Voice speech input is not supported in this browser. Please use Chrome or Edge, or type the details.',
+  voicePermissionDenied: 'Microphone permission was denied. Please allow microphone access in your browser settings.',
+  voiceNoSpeech: 'No speech detected. Please tap the microphone again and speak clearly.',
+  voiceGenericError: 'Could not capture voice input. Please try again or type manually.',
   riskLevels: { LOW: 'LOW RISK', MEDIUM: 'MEDIUM RISK', HIGH: 'HIGH RISK' },
   severityLevels: { HEALTHY: 'HEALTHY', MILD: 'MILD', MODERATE: 'MODERATE', SEVERE: 'SEVERE', CRITICAL: 'CRITICAL' },
   trendLabels: { RISING: 'RISING', STABLE: 'STABLE', SOFTENING: 'SOFTENING' }
@@ -242,6 +259,14 @@ const te: PredictiveDiseaseStrings = {
   modalDesc: 'వ్యాధి సోకిన ఆకుపై కెమెరాను ఉంచి "క్యాప్చర్ & నిర్ధారణ" నొక్కండి.',
   captureBtn: 'క్యాప్చర్ & నిర్ధారణ చేయండి',
   cancelBtn: 'రద్దు చేయండి',
+  voiceCropAria: 'పంట లేదా ఆకు పేరు మాట్లాడి నమోదు చేయండి',
+  voiceSymptomsAria: 'గమనించిన ఆకు లేదా మొక్క లక్షణాలను మాట్లాడి నమోదు చేయండి',
+  voiceStopAria: 'వాయిస్ ఇన్‌పుట్ ఆపండి',
+  voiceListening: 'వింటున్నాము... దయచేసి మీ ఎంచుకున్న భాషలో స్పష్టంగా మాట్లాడండి.',
+  voiceUnsupported: 'ఈ బ్రౌజర్‌లో వాయిస్ స్పీచ్ ఇన్‌పుట్ సపోర్ట్ లేదు. దయచేసి Chrome లేదా Edge ఉపయోగించండి లేదా టైప్ చేయండి.',
+  voicePermissionDenied: 'మైక్రోఫోన్ అనుమతి నిరాకరించబడింది. దయచేసి బ్రౌజర్ సెట్టింగ్స్‌లో మైక్రోఫోన్ అనుమతించండి.',
+  voiceNoSpeech: 'మాటలు వినిపించలేదు. మైక్రోఫోన్ బటన్ నొక్కి మళ్లీ స్పష్టంగా మాట్లాడండి.',
+  voiceGenericError: 'వాయిస్ ఇన్‌పుట్ తీసుకోలేకపోయాము. దయచేసి మళ్లీ ప్రయత్నించండి లేదా టైప్ చేయండి.',
   riskLevels: { LOW: 'తక్కువ ప్రమాదం', MEDIUM: 'మధ్యస్థ ప్రమాదం', HIGH: 'అధిక ప్రమాదం' },
   severityLevels: { HEALTHY: 'ఆరోగ్యకరం', MILD: 'స్వల్పం', MODERATE: 'మధ్యస్థం', SEVERE: 'తీవ్రం', CRITICAL: 'అత్యవసరం' },
   trendLabels: { RISING: 'పెరుగుతోంది', STABLE: 'స్థిరం', SOFTENING: 'తగ్గుముఖం' }
@@ -301,6 +326,14 @@ const hi: PredictiveDiseaseStrings = {
   avoidSprayBadge: 'अभी छिड़काव टालें',
   captureBtn: 'फोटो लें और निदान करें',
   cancelBtn: 'रद्द करें',
+  voiceCropAria: 'फसल या पत्ती का नाम बोलकर दर्ज करें',
+  voiceSymptomsAria: 'देखे गए पत्ती या पौधे के लक्षण बोलकर दर्ज करें',
+  voiceStopAria: 'वॉइस इनपुट रोकें',
+  voiceListening: 'सुन रहे हैं... कृपया अपनी चुनी हुई भाषा में स्पष्ट बोलें।',
+  voiceUnsupported: 'इस ब्राउज़र में वॉइस इनपुट समर्थित नहीं है। कृपया Chrome या Edge का उपयोग करें या टाइप करें।',
+  voicePermissionDenied: 'माइक्रोफ़ोन अनुमति अस्वीकार कर दी गई है। कृपया ब्राउज़र सेटिंग्स में माइक्रोफ़ोन की अनुमति दें।',
+  voiceNoSpeech: 'कोई आवाज़ नहीं मिली। कृपया माइक दबाकर दोबारा स्पष्ट बोलें।',
+  voiceGenericError: 'वॉइस इनपुट कैप्चर नहीं हो सका। कृपया पुनः प्रयास करें या टाइप करें।',
   riskLevels: { LOW: 'कम जोखिम', MEDIUM: 'मध्यम जोखिम', HIGH: 'उच्च जोखिम' },
   severityLevels: { HEALTHY: 'स्वस्थ', MILD: 'हल्का', MODERATE: 'मध्यम', SEVERE: 'गंभीर', CRITICAL: 'अति गंभीर' },
   trendLabels: { RISING: 'बढ़ रहा है', STABLE: 'स्थिर', SOFTENING: 'नरमी' }

@@ -7,6 +7,7 @@ import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
 import { getAllStates, getDistrictsForState } from '../utils/indiaTerritories';
 import { getPredictiveDiseaseStrings } from '../utils/predictiveDiseaseTranslations';
+import { useSpeechInput, SpeechInputErrorCode, SpeechMergeMode } from '../utils/useSpeechInput';
 import { Product } from '../types';
 import BackButton from '../components/BackButton';
 import {
@@ -33,7 +34,9 @@ import {
   Store,
   ShoppingCart,
   Check,
-  TestTube
+  TestTube,
+  Mic,
+  MicOff
 } from 'lucide-react';
 
 const COMMON_CROPS = [
@@ -110,6 +113,77 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
   const [predLoading, setPredLoading] = useState(false);
   const [predError, setPredError] = useState<string | null>(null);
   const [predData, setPredData] = useState<any | null>(null);
+
+  const handleSpeechResult = (fieldKey: string, nextValue: string) => {
+    if (fieldKey === 'crop') setCropName(nextValue);
+    else if (fieldKey === 'symptoms') setNotes(nextValue);
+    else if (fieldKey === 'predCrop') setPredCrop(nextValue);
+  };
+
+  const handleSpeechError = (code: SpeechInputErrorCode) => {
+    const messageByCode: Record<SpeechInputErrorCode, string> = {
+      unsupported: st.voiceUnsupported,
+      'permission-denied': st.voicePermissionDenied,
+      'no-speech': st.voiceNoSpeech,
+      generic: st.voiceGenericError,
+    };
+    const msg = messageByCode[code];
+    if (activeTab === 'predictive') setPredError(msg);
+    else setErrorMsg(msg);
+  };
+
+  const { activeField, toggleListening } = useSpeechInput({
+    language,
+    onResult: handleSpeechResult,
+    onError: handleSpeechError,
+  });
+
+  const renderVoiceMicButton = (
+    fieldKey: string,
+    existingValue: string,
+    mode: SpeechMergeMode,
+    ariaLabel: string
+  ) => {
+    const isListening = activeField === fieldKey;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setErrorMsg(null);
+          setPredError(null);
+          toggleListening(fieldKey, existingValue, mode);
+        }}
+        aria-label={isListening ? st.voiceStopAria : ariaLabel}
+        aria-pressed={isListening}
+        title={isListening ? st.voiceStopAria : ariaLabel}
+        className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl transition cursor-pointer flex items-center justify-center ${
+          isListening
+            ? 'bg-rose-100 text-rose-700 ring-2 ring-rose-500 animate-pulse'
+            : 'bg-white text-[#16A34A] hover:bg-emerald-50 border border-[#E2E8F0]'
+        }`}
+      >
+        {isListening ? (
+          <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
+        ) : (
+          <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+        )}
+      </button>
+    );
+  };
+
+  const renderVoiceStatusBanner = (fields: string[]) => {
+    if (!activeField || !fields.includes(activeField)) return null;
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-2.5"
+      >
+        <Mic className="w-3.5 h-3.5 text-emerald-600 animate-pulse shrink-0" aria-hidden="true" />
+        <span>{st.voiceListening}</span>
+      </div>
+    );
+  };
 
   // Native <dialog> live leaf camera modal state
   const cameraDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -543,15 +617,18 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
                   <label htmlFor="dd-crop" className="block text-xs font-bold text-[#101828] mb-1.5 flex items-center gap-1.5">
                     <Leaf className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" /> {st.cropLabel}
                   </label>
-                  <input
-                    id="dd-crop"
-                    type="text"
-                    list="crop-list"
-                    value={cropName}
-                    onChange={(e) => setCropName(e.target.value)}
-                    placeholder={st.cropPlaceholder}
-                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl px-4 py-3 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
-                  />
+                  <div className="relative">
+                    <input
+                      id="dd-crop"
+                      type="text"
+                      list="crop-list"
+                      value={cropName}
+                      onChange={(e) => setCropName(e.target.value)}
+                      placeholder={st.cropPlaceholder}
+                      className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl pl-4 pr-12 py-3 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
+                    />
+                    {renderVoiceMicButton('crop', cropName, 'replace', st.voiceCropAria)}
+                  </div>
                   <datalist id="crop-list">
                     {COMMON_CROPS.map((c) => (
                       <option key={c} value={c} />
@@ -579,16 +656,21 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
                   <label htmlFor="dd-symptoms" className="block text-xs font-bold text-[#101828] mb-1.5 flex items-center gap-1.5">
                     <Activity className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" /> {st.symptomsLabel}
                   </label>
-                  <input
-                    id="dd-symptoms"
-                    type="text"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder={st.symptomsPlaceholder}
-                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl px-4 py-3 text-xs font-medium text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
-                  />
+                  <div className="relative">
+                    <input
+                      id="dd-symptoms"
+                      type="text"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder={st.symptomsPlaceholder}
+                      className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl pl-4 pr-12 py-3 text-xs font-medium text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
+                    />
+                    {renderVoiceMicButton('symptoms', notes, 'append', st.voiceSymptomsAria)}
+                  </div>
                 </div>
               </div>
+
+              {renderVoiceStatusBanner(['crop', 'symptoms'])}
 
               {/* Camera & Upload Area */}
               <div className="border-2 border-dashed border-[#CBD5E1] rounded-3xl p-6 text-center bg-[#F8FAFC] space-y-4">
@@ -994,14 +1076,17 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
                   <label htmlFor="pred-crop" className="block text-xs font-bold text-[#101828] mb-1">
                     {st.cropLabel}
                   </label>
-                  <input
-                    id="pred-crop"
-                    type="text"
-                    list="crop-list"
-                    value={predCrop}
-                    onChange={(e) => setPredCrop(e.target.value)}
-                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl px-4 py-3 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <div className="relative">
+                    <input
+                      id="pred-crop"
+                      type="text"
+                      list="crop-list"
+                      value={predCrop}
+                      onChange={(e) => setPredCrop(e.target.value)}
+                      className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl pl-4 pr-12 py-3 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    {renderVoiceMicButton('predCrop', predCrop, 'replace', st.voiceCropAria)}
+                  </div>
                 </div>
 
                 <div>
@@ -1091,6 +1176,8 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
                   />
                 </div>
               </div>
+
+              {renderVoiceStatusBanner(['predCrop'])}
 
               {predError && (
                 <div role="alert" className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-bold flex items-center gap-2">
