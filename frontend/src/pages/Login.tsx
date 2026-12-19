@@ -16,7 +16,8 @@ import {
   Eye,
   EyeOff,
   PhoneCall,
-  X
+  X,
+  MessageCircle
 } from 'lucide-react';
 
 const Login: React.FC = () => {
@@ -29,6 +30,7 @@ const Login: React.FC = () => {
   const roleBgImage = getRoleBgImage(roleParam);
   const pendingParam = searchParams.get('pending');
   const phoneParam = searchParams.get('phone');
+  const waConnectParam = searchParams.get('wa');
 
   const [phone, setPhone] = useState(phoneParam || '');
   const [password, setPassword] = useState('');
@@ -160,14 +162,25 @@ const Login: React.FC = () => {
           )}
 
           {pendingNotice && (
-            <div className="bg-amber-950/60 border border-amber-400/40 text-amber-100 p-4 rounded-2xl text-xs space-y-1.5 shadow-sm backdrop-blur-sm">
+            <div className="bg-amber-950/60 border border-amber-400/40 text-amber-100 p-4 rounded-2xl text-xs space-y-2 shadow-sm backdrop-blur-sm">
               <div className="font-bold flex items-center space-x-1.5 text-sm text-amber-300">
                 <Clock className="w-4 h-4 animate-spin text-amber-400" />
                 <span>Registration Pending Admin Approval</span>
               </div>
               <p className="text-[11px] leading-relaxed text-amber-100/90">
-                Your account registration and submitted documents are under review by AgriSmart Admin. You can log in to your role dashboard only after Admin approval.
+                Your account registration, role services, and WhatsApp welcome have been submitted for Admin review. You will receive updates on your registered WhatsApp number and can log in once approved.
               </p>
+              {waConnectParam && (
+                <a
+                  href={waConnectParam}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition shadow"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>Connect on WhatsApp (Send HLO)</span>
+                </a>
+              )}
             </div>
           )}
 

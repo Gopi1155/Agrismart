@@ -62,6 +62,8 @@ const userSchema = new mongoose.Schema({
   managedDistrict: { type: String, default: '' },
   whatsappNumber: { type: String, default: '', trim: true },
   whatsappOptIn: { type: Boolean, default: true },
+  whatsappServices: { type: [String], default: [] },
+  dailyUpdatesSubscribed: { type: Boolean, default: false },
   dailyMandiSubscribed: { type: Boolean, default: false },
   dailyMandiPromptPending: { type: Boolean, default: false },
   lastDailyMandiSentDate: { type: String, default: '' },

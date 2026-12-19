@@ -9,6 +9,7 @@ const {
   formatMetaErrorHint,
   recordWhatsAppLog,
   getRoleConfig,
+  getRoleDailyTopics,
   resolveFreshUser,
   buildRoleWelcomeMessage,
   sendWhatsAppMessage,
@@ -218,19 +219,24 @@ exports.getWhatsAppStatusAndLogs = async (req, res) => {
       .slice(0, 50);
 
     const roleConfig = getRoleConfig(freshUser?.role, userLang);
+    const roleDailyTopics = getRoleDailyTopics(freshUser?.role);
+    const whatsappServices = Array.isArray(freshUser?.whatsappServices) ? freshUser.whatsappServices : [];
 
     return res.json({
       success: true,
       provider: getConfiguredProvider(),
       whatsappNumber: toE164(freshUser?.whatsappNumber || freshUser?.phone || ''),
       whatsappOptIn: freshUser?.whatsappOptIn !== false,
+      whatsappServices,
+      dailyUpdatesSubscribed: Boolean(freshUser?.dailyUpdatesSubscribed || freshUser?.dailyMandiSubscribed || whatsappServices.length > 0),
       preferredLanguage: userLang,
       district: freshUser?.district || '',
-      dailyMandiSubscribed: Boolean(freshUser?.dailyMandiSubscribed),
+      dailyMandiSubscribed: Boolean(freshUser?.dailyMandiSubscribed || whatsappServices.includes('mandi')),
       dailyMandiPromptPending: Boolean(freshUser?.dailyMandiPromptPending),
       businessNumber: process.env.WHATSAPP_PUBLIC_NUMBER || '',
       roleLabel: roleConfig.label,
       roleServices: roleConfig.services,
+      roleDailyTopics,
       welcomePreview: buildRoleWelcomeMessage(freshUser, userLang),
       logs
     });
@@ -245,15 +251,24 @@ exports.getWhatsAppStatusAndLogs = async (req, res) => {
  */
 exports.updateWhatsAppPreferences = async (req, res) => {
   try {
-    const { whatsappNumber, whatsappOptIn, preferredLanguage, resendWelcome } = req.body;
+    const { whatsappNumber, whatsappOptIn, whatsappServices, preferredLanguage, resendWelcome } = req.body;
     const uid = req.user?.id || req.user?._id;
     let updatedUser = null;
+    const cleanServices = Array.isArray(whatsappServices)
+      ? Array.from(new Set(whatsappServices.map((s) => String(s).trim().toLowerCase()).filter(Boolean)))
+      : undefined;
 
     if (mongoose.connection.readyState === 1 && mongoose.isValidObjectId(uid)) {
       const updateFields = {};
       if (whatsappNumber !== undefined) updateFields.whatsappNumber = String(whatsappNumber).trim();
       if (whatsappOptIn !== undefined) updateFields.whatsappOptIn = Boolean(whatsappOptIn);
       if (preferredLanguage) updateFields.preferredLanguage = String(preferredLanguage).trim().toLowerCase();
+      if (cleanServices !== undefined) {
+        updateFields.whatsappServices = cleanServices;
+        updateFields.dailyUpdatesSubscribed = cleanServices.length > 0;
+        updateFields.dailyMandiSubscribed = cleanServices.includes('mandi');
+        updateFields.dailyMandiPromptPending = false;
+      }
 
       updatedUser = await User.findByIdAndUpdate(uid, updateFields, {
         new: true,
@@ -268,6 +283,12 @@ exports.updateWhatsAppPreferences = async (req, res) => {
       if (whatsappNumber !== undefined) memUser.whatsappNumber = String(whatsappNumber).trim();
       if (whatsappOptIn !== undefined) memUser.whatsappOptIn = Boolean(whatsappOptIn);
       if (preferredLanguage) memUser.preferredLanguage = String(preferredLanguage).trim().toLowerCase();
+      if (cleanServices !== undefined) {
+        memUser.whatsappServices = cleanServices;
+        memUser.dailyUpdatesSubscribed = cleanServices.length > 0;
+        memUser.dailyMandiSubscribed = cleanServices.includes('mandi');
+        memUser.dailyMandiPromptPending = false;
+      }
       if (!updatedUser) updatedUser = memUser;
     }
 
@@ -276,6 +297,7 @@ exports.updateWhatsAppPreferences = async (req, res) => {
         ...req.user,
         whatsappNumber: whatsappNumber !== undefined ? String(whatsappNumber).trim() : req.user?.whatsappNumber,
         whatsappOptIn: whatsappOptIn !== undefined ? Boolean(whatsappOptIn) : req.user?.whatsappOptIn,
+        whatsappServices: cleanServices !== undefined ? cleanServices : (req.user?.whatsappServices || []),
         preferredLanguage: preferredLanguage || req.user?.preferredLanguage || 'en'
       };
     }
@@ -290,6 +312,9 @@ exports.updateWhatsAppPreferences = async (req, res) => {
       message: 'WhatsApp preferences updated successfully.',
       whatsappNumber: toE164(updatedUser.whatsappNumber || updatedUser.phone || ''),
       whatsappOptIn: updatedUser.whatsappOptIn !== false,
+      whatsappServices: Array.isArray(updatedUser.whatsappServices) ? updatedUser.whatsappServices : [],
+      dailyMandiSubscribed: Boolean(updatedUser.dailyMandiSubscribed),
+      dailyUpdatesSubscribed: Boolean(updatedUser.dailyUpdatesSubscribed),
       preferredLanguage: updatedUser.preferredLanguage || 'en',
       welcomeResult
     });

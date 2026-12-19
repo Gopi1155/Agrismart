@@ -160,6 +160,51 @@ const getRoleConfig = (role = 'FARMER', lang = 'en') => {
   };
 };
 
+const ROLE_DAILY_TOPICS = {
+  FARMER: [
+    { key: 'mandi', label: 'Daily Mandi Prices', cmd: 'DAILY MANDI' },
+    { key: 'weather', label: 'Daily Weather & Spray Alert', cmd: 'DAILY WEATHER' },
+    { key: 'requests', label: 'Crop Sale & Service Updates', cmd: 'DAILY REQUESTS' }
+  ],
+  CONSUMER: [
+    { key: 'fresh_crops', label: 'Daily Fresh Farm Crops', cmd: 'DAILY CROPS' },
+    { key: 'mandi', label: 'Daily Produce & Mandi Rates', cmd: 'DAILY MANDI' },
+    { key: 'requests', label: 'Order & Delivery Updates', cmd: 'DAILY REQUESTS' }
+  ],
+  AGRI_SHOP: [
+    { key: 'requests', label: 'Daily Fertilizer & Seed Orders', cmd: 'DAILY REQUESTS' },
+    { key: 'mandi', label: 'District Crop & Input Trends', cmd: 'DAILY MANDI' },
+    { key: 'weather', label: 'Local Farming Weather', cmd: 'DAILY WEATHER' }
+  ],
+  EQUIPMENT_PROVIDER: [
+    { key: 'requests', label: 'Daily Tractor & Drone Rental Requests', cmd: 'DAILY REQUESTS' },
+    { key: 'weather', label: 'Field Weather & Rain Alert', cmd: 'DAILY WEATHER' }
+  ],
+  AQUACULTURE_PROVIDER: [
+    { key: 'mandi', label: 'Daily Fish & Shrimp Rates', cmd: 'DAILY MANDI' },
+    { key: 'weather', label: 'Coastal Weather & Pond Alert', cmd: 'DAILY WEATHER' },
+    { key: 'requests', label: 'Aqua Feed & Service Bookings', cmd: 'DAILY REQUESTS' }
+  ],
+  AQUACULTURE: [
+    { key: 'mandi', label: 'Daily Fish & Shrimp Rates', cmd: 'DAILY MANDI' },
+    { key: 'weather', label: 'Coastal Weather & Pond Alert', cmd: 'DAILY WEATHER' },
+    { key: 'requests', label: 'Aqua Feed & Service Bookings', cmd: 'DAILY REQUESTS' }
+  ],
+  SERVICE_PROVIDER: [
+    { key: 'requests', label: 'Daily Soil, Drone & Repair Jobs', cmd: 'DAILY REQUESTS' },
+    { key: 'weather', label: 'Spraying Wind & Weather Check', cmd: 'DAILY WEATHER' }
+  ],
+  DELIVERY_PARTNER: [
+    { key: 'requests', label: 'Daily Pickup & Delivery Queue', cmd: 'DAILY REQUESTS' },
+    { key: 'weather', label: 'Route Weather & Rain Alert', cmd: 'DAILY WEATHER' }
+  ]
+};
+
+const getRoleDailyTopics = (role = 'FARMER') => {
+  const key = String(role || 'FARMER').toUpperCase();
+  return ROLE_DAILY_TOPICS[key] || ROLE_DAILY_TOPICS.FARMER;
+};
+
 /**
  * Resolve fresh user record from MongoDB or memoryStore by id.
  */
@@ -240,9 +285,19 @@ const buildRoleWelcomeMessage = (user, langOverride = null) => {
     formatWaTemplate(lang, 'footer', { district })
   ];
 
-  if (isMandiOptInRole(user?.role) && user?.dailyMandiSubscribed !== true) {
+  const dailyTopics = getRoleDailyTopics(user?.role);
+  const selectedKeys = Array.isArray(user?.whatsappServices) ? user.whatsappServices : [];
+  if (isMandiOptInRole(user?.role) && user?.dailyMandiSubscribed !== true && !selectedKeys.includes('mandi')) {
     const askKey = isAquaRole(user?.role) ? 'dailyMandiAskAqua' : 'dailyMandiAskFarmer';
     lines.push('', formatWaTemplate(lang, askKey, { district }));
+  } else if (user?.dailyUpdatesSubscribed !== true && selectedKeys.length === 0) {
+    const topicNames = dailyTopics.map((t) => `*${t.cmd}* (${t.label})`).join(', ');
+    lines.push('', `🔔 Reply *YES* for Daily *${cfg.label}* updates in ${district}, or choose: ${topicNames}.`);
+  } else if (selectedKeys.length > 0) {
+    const activeLabels = dailyTopics.filter((t) => selectedKeys.includes(t.key)).map((t) => t.label);
+    if (activeLabels.length > 0) {
+      lines.push('', `✅ Active Daily WhatsApp Alerts: *${activeLabels.join(', ')}*`);
+    }
   }
 
   return lines.join('\n');
@@ -686,6 +741,53 @@ const sendWelcomeWhatsApp = async (user) => {
   });
 };
 
+/**
+ * Send immediate Registration + Pending Admin Approval + Full Role Services message on WhatsApp.
+ */
+const sendRegistrationPendingWelcome = async (user) => {
+  const fresh = await resolveFreshUser({ user });
+  if (!fresh || fresh.whatsappOptIn === false) return null;
+
+  const lang = normalizeLang(fresh.preferredLanguage || 'en');
+  const cfg = getRoleConfig(fresh.role, lang);
+  const name = fresh.name || 'Member';
+  const district = fresh.district || 'All India';
+  const statePart = fresh.state ? `, ${fresh.state}` : '';
+
+  const serviceLines = cfg.services
+    .map((s, idx) => `${idx + 1}. ${s.title}  [*${s.cmd}*]`)
+    .join('\n');
+
+  const dailyTopics = getRoleDailyTopics(fresh.role);
+  const selectedKeys = Array.isArray(fresh.whatsappServices) ? fresh.whatsappServices : [];
+  const selectedLabels = dailyTopics
+    .filter((t) => selectedKeys.includes(t.key) || (t.key === 'mandi' && fresh.dailyMandiSubscribed))
+    .map((t) => t.label);
+
+  const lines = [
+    `👋 Hi *${name}*, welcome to *AgriSmart*!`,
+    `Role: ${cfg.emoji} *${cfg.label}* | Location: *${district}${statePart}*`,
+    ``,
+    `⏳ *Status: PENDING Admin Approval*`,
+    `Your registration details have been received. Once Admin approves your account, you can log in and receive every live update directly on this WhatsApp number.`,
+    ``,
+    `*Services Available for Your Role (${cfg.label}):*`,
+    serviceLines
+  ];
+
+  if (selectedLabels.length > 0) {
+    lines.push('', `✅ *Selected Daily WhatsApp Updates:* ${selectedLabels.join(', ')}`);
+  } else {
+    lines.push('', `🔔 Reply *YES* or *DAILY MANDI* / *DAILY WEATHER* / *DAILY REQUESTS* to choose your daily WhatsApp updates once approved.`);
+  }
+
+  return await notifyUserOnWhatsApp({
+    user: fresh,
+    message: lines.join('\n'),
+    eventType: 'REGISTRATION_PENDING_WELCOME'
+  });
+};
+
 const getMandiSummaryText = async (user, extraQuery = '') => {
   const lang = normalizeLang(user?.preferredLanguage || 'en');
   const q = extraQuery.trim();
@@ -1057,22 +1159,80 @@ const handleIncomingWhatsAppCommand = async ({ fromPhone, text, isWebhookInbound
   const cmdLower = resolvedCommand.toLowerCase().trim();
   let replyText = '';
 
-  if ((isYesReply && (user.dailyMandiPromptPending || isMandiOptInRole(user.role))) || /^yes\s+mandi$/i.test(cmdLower)) {
+  const roleTopics = getRoleDailyTopics(user.role);
+  const dailyTopicMatch = cmdLower.match(/^(?:daily|subscribe)\s+(.+)$/i);
+
+  if (dailyTopicMatch) {
+    const topicArg = dailyTopicMatch[1].trim().toLowerCase();
+    if (/^(off|stop|none|pause)$/i.test(topicArg)) {
+      await persistUserWhatsAppFields(user, {
+        dailyUpdatesSubscribed: false,
+        dailyMandiSubscribed: false,
+        dailyMandiPromptPending: false,
+        whatsappServices: []
+      });
+      replyText = `🔕 Daily WhatsApp updates turned OFF for *${user.name}* (${cfg.label}). Reply *YES* anytime to turn them back ON.`;
+    } else {
+      const existing = Array.isArray(user.whatsappServices) ? [...user.whatsappServices] : [];
+      const matchedKeys = [];
+      if (/mandi|price|rate|fish|shrimp/i.test(topicArg)) matchedKeys.push('mandi');
+      if (/weather|rain|spray|climate/i.test(topicArg)) matchedKeys.push('weather');
+      if (/crop|fresh|produce|market/i.test(topicArg)) matchedKeys.push('fresh_crops');
+      if (/req|order|job|deliver|rental|book/i.test(topicArg)) matchedKeys.push('requests');
+      if (/all|everything/i.test(topicArg)) {
+        roleTopics.forEach((t) => matchedKeys.push(t.key));
+      }
+      const allowedSet = new Set(roleTopics.map((t) => t.key));
+      const validAdded = matchedKeys.filter((k) => allowedSet.has(k));
+      const nextServices = Array.from(new Set([...existing, ...(validAdded.length > 0 ? validAdded : [roleTopics[0]?.key].filter(Boolean))]));
+      const hasMandi = nextServices.includes('mandi');
+      await persistUserWhatsAppFields(user, {
+        whatsappServices: nextServices,
+        dailyUpdatesSubscribed: nextServices.length > 0,
+        dailyMandiSubscribed: hasMandi || Boolean(user.dailyMandiSubscribed),
+        dailyMandiPromptPending: false,
+        ...(hasMandi ? { lastDailyMandiSentDate: getTodayDateKey() } : {})
+      });
+      const selectedLabels = roleTopics.filter((t) => nextServices.includes(t.key)).map((t) => t.label);
+      const previewBlock = nextServices.includes('mandi')
+        ? await getMandiSummaryText(user, isAquaRole(user.role) ? 'fish' : '')
+        : nextServices.includes('weather')
+          ? await getWeatherSummaryText(user, district)
+          : await listUserRequestsForWhatsApp(user);
+      replyText = `✅ *Daily WhatsApp Alerts Updated (${cfg.label} • ${district}):*\nSelected: *${selectedLabels.join(', ')}*\n\n${previewBlock}`;
+    }
+  } else if (isYesReply || /^yes\s+mandi$/i.test(cmdLower)) {
     const today = getTodayDateKey();
+    const defaultKeys = roleTopics.map((t) => t.key);
+    const existingKeys = Array.isArray(user.whatsappServices) && user.whatsappServices.length > 0 ? user.whatsappServices : defaultKeys;
+    const hasMandi = isMandiOptInRole(user.role) || existingKeys.includes('mandi');
     await persistUserWhatsAppFields(user, {
-      dailyMandiSubscribed: true,
+      whatsappServices: existingKeys,
+      dailyUpdatesSubscribed: true,
+      dailyMandiSubscribed: hasMandi,
       dailyMandiPromptPending: false,
       lastDailyMandiSentDate: today
     });
-    const confirmText = formatWaTemplate(lang, 'dailyMandiSubscribedYes', { district });
-    const mandiText = await getMandiSummaryText(user, isAquaRole(user.role) ? 'fish' : '');
-    replyText = `${confirmText}\n\n${mandiText}`;
-  } else if ((isNoReply && (user.dailyMandiPromptPending || isMandiOptInRole(user.role))) || /^no\s+mandi$/i.test(cmdLower)) {
+    if (isMandiOptInRole(user.role)) {
+      const confirmText = formatWaTemplate(lang, 'dailyMandiSubscribedYes', { district });
+      const mandiText = await getMandiSummaryText(user, isAquaRole(user.role) ? 'fish' : '');
+      replyText = `${confirmText}\n\n${mandiText}`;
+    } else {
+      const labels = roleTopics.filter((t) => existingKeys.includes(t.key)).map((t) => t.label);
+      const summaryPreview = String(user.role).toUpperCase() === 'CONSUMER'
+        ? await getMandiSummaryText(user)
+        : await listUserRequestsForWhatsApp(user);
+      replyText = `✅ *Daily ${cfg.label} WhatsApp Updates Subscribed (${district})!*\nActive alerts: *${labels.join(', ')}*\n\n${summaryPreview}`;
+    }
+  } else if (isNoReply || /^no\s+mandi$/i.test(cmdLower)) {
     await persistUserWhatsAppFields(user, {
+      dailyUpdatesSubscribed: false,
       dailyMandiSubscribed: false,
       dailyMandiPromptPending: false
     });
-    replyText = formatWaTemplate(lang, 'dailyMandiSubscribedNo', { district });
+    replyText = isMandiOptInRole(user.role)
+      ? formatWaTemplate(lang, 'dailyMandiSubscribedNo', { district })
+      : `🔕 Daily ${cfg.label} WhatsApp updates paused. Reply *YES* anytime to subscribe again.`;
   } else if (/^(hlo|hi|hello|hey|namaste|menu|help|start|services)$/i.test(cmdLower)) {
     if (isMandiOptInRole(user.role) && user.dailyMandiSubscribed !== true) {
       await persistUserWhatsAppFields(user, { dailyMandiPromptPending: true });
@@ -1143,8 +1303,7 @@ const sendDailyMandiBroadcasts = async ({ force = false } = {}) => {
   if (mongoose.connection.readyState === 1) {
     try {
       const dbSubs = await User.find({
-        role: { $in: ['FARMER', 'AQUACULTURE', 'AQUACULTURE_PROVIDER'] },
-        dailyMandiSubscribed: true,
+        $or: [{ dailyMandiSubscribed: true }, { whatsappServices: 'mandi' }],
         whatsappOptIn: { $ne: false }
       }).select('-password');
       for (const u of dbSubs) {
@@ -1155,7 +1314,8 @@ const sendDailyMandiBroadcasts = async ({ force = false } = {}) => {
   }
 
   for (const u of memoryStore.users || []) {
-    if (isMandiOptInRole(u.role) && u.dailyMandiSubscribed === true && u.whatsappOptIn !== false) {
+    const wantsMandi = u.dailyMandiSubscribed === true || (Array.isArray(u.whatsappServices) && u.whatsappServices.includes('mandi'));
+    if (wantsMandi && u.whatsappOptIn !== false) {
       const p10 = normalizePhone10(u.whatsappNumber || u.phone);
       if (p10 && !subscribers.has(p10)) {
         subscribers.set(p10, u);
@@ -1236,10 +1396,25 @@ const sendDailyRoleUpdatesAndReminders = async ({ force = false } = {}) => {
     const district = u.district || 'Guntur';
     const role = String(u.role || '').toUpperCase();
 
-    // 1. Daily Role Digest (once per calendar day unless forced)
+    // 1. Daily Role Digest (once per calendar day unless forced), tailored to user's selected services
+    const selectedServices = Array.isArray(u.whatsappServices) && u.whatsappServices.length > 0 ? u.whatsappServices : null;
     if (force || u.lastDailyDigestDate !== today) {
       let summaryLines = [];
-      if (role === 'FARMER') {
+      if (selectedServices) {
+        if (selectedServices.includes('mandi')) {
+          summaryLines.push(await getMandiSummaryText(u, isAquaRole(role) ? 'fish' : ''));
+        }
+        if (selectedServices.includes('weather')) {
+          summaryLines.push(await getWeatherSummaryText(u, district));
+        }
+        if (selectedServices.includes('fresh_crops')) {
+          const cropsCount = (memoryStore.requests || []).filter((r) => /CROP/i.test(r.requestType || '')).length;
+          summaryLines.push(`• ${cropsCount} fresh farmer crop listing(s) on AgriSmart in ${district}.`);
+        }
+        if (selectedServices.includes('requests')) {
+          summaryLines.push(await listUserRequestsForWhatsApp(u));
+        }
+      } else if (role === 'FARMER') {
         const weatherText = await getWeatherSummaryText(u, district);
         summaryLines.push(weatherText);
         if (u.dailyMandiSubscribed === true) {
@@ -1527,7 +1702,9 @@ const sendApprovalAndStartConversation = async (user) => {
 
 module.exports = {
   ROLE_CONFIG,
+  ROLE_DAILY_TOPICS,
   getRoleConfig,
+  getRoleDailyTopics,
   normalizePhone10,
   toE164,
   getConfiguredProvider,
@@ -1542,6 +1719,7 @@ module.exports = {
   notifyUserOnWhatsApp,
   notifyUserWithTemplate,
   sendWelcomeWhatsApp,
+  sendRegistrationPendingWelcome,
   sendApprovalAndStartConversation,
   handleIncomingWhatsAppCommand,
   sendDailyMandiBroadcasts,

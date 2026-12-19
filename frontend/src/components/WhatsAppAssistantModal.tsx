@@ -29,6 +29,8 @@ const WhatsAppAssistantModal: React.FC<Props> = ({ onClose }) => {
   const [whatsappNumber, setWhatsappNumber] = useState(user?.whatsappNumber || user?.phone || '');
   const [whatsappOptIn, setWhatsappOptIn] = useState(user?.whatsappOptIn !== false);
   const [roleServices, setRoleServices] = useState<Array<{ key: string; title: string; cmd: string }>>([]);
+  const [roleDailyTopics, setRoleDailyTopics] = useState<Array<{ key: string; label: string; cmd: string }>>([]);
+  const [selectedWaServices, setSelectedWaServices] = useState<string[]>([]);
   const [businessNumber, setBusinessNumber] = useState('');
   const [dailyMandiSubscribed, setDailyMandiSubscribed] = useState(false);
   const [dailyMandiPromptPending, setDailyMandiPromptPending] = useState(false);
@@ -49,6 +51,12 @@ const WhatsAppAssistantModal: React.FC<Props> = ({ onClose }) => {
         setWhatsappNumber(data.whatsappNumber || user?.whatsappNumber || user?.phone || '');
         setWhatsappOptIn(data.whatsappOptIn !== false);
         setRoleServices(data.roleServices || []);
+        setRoleDailyTopics(data.roleDailyTopics || []);
+        setSelectedWaServices(
+          Array.isArray(data.whatsappServices) && data.whatsappServices.length > 0
+            ? data.whatsappServices
+            : (data.dailyMandiSubscribed ? ['mandi'] : [])
+        );
         setBusinessNumber(data.businessNumber || '');
         setDailyMandiSubscribed(Boolean(data.dailyMandiSubscribed));
         setDailyMandiPromptPending(Boolean(data.dailyMandiPromptPending));
@@ -144,6 +152,7 @@ const WhatsAppAssistantModal: React.FC<Props> = ({ onClose }) => {
         body: JSON.stringify({
           whatsappNumber,
           whatsappOptIn,
+          whatsappServices: selectedWaServices,
           preferredLanguage: language,
           resendWelcome: true
         })
@@ -315,6 +324,35 @@ const WhatsAppAssistantModal: React.FC<Props> = ({ onClose }) => {
             })()}
           </div>
         </div>
+
+        {/* Selectable Daily Role Updates Bar */}
+        {roleDailyTopics.length > 0 && (
+          <div className="bg-slate-800/50 px-5 py-2 border-b border-slate-700/70 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="text-slate-300 font-bold mr-1">Daily WhatsApp Alerts ({user?.role}):</span>
+            {roleDailyTopics.map((topic) => {
+              const active = selectedWaServices.includes(topic.key);
+              return (
+                <button
+                  key={topic.key}
+                  type="button"
+                  onClick={() =>
+                    setSelectedWaServices((prev) =>
+                      prev.includes(topic.key) ? prev.filter((k) => k !== topic.key) : [...prev, topic.key]
+                    )
+                  }
+                  className={`px-2.5 py-0.5 rounded-full font-bold border transition cursor-pointer ${
+                    active
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-emerald-500/50'
+                  }`}
+                >
+                  {active ? '✓ ' : '+ '}
+                  {topic.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {provider === 'sandbox_preview' && (
           <div className="bg-amber-950/70 border-b border-amber-500/30 px-5 py-2 text-[11px] text-amber-200">

@@ -7,7 +7,47 @@ import { getRoleBgImage } from '../utils/roleMedia';
 import { fetchAuthWithRetry, safeReadJson } from '../utils/authFetch';
 import { ALL_INDIA_STATES } from '../utils/indiaTerritories';
 import { compressImageFileToDataUrl } from '../utils/imageCompression';
-import { ShieldCheck, MapPin, AlertCircle, CheckCircle2, UserCheck, Upload, FileCheck, Eye, EyeOff, Camera, X } from 'lucide-react';
+import { ShieldCheck, MapPin, AlertCircle, CheckCircle2, UserCheck, Upload, FileCheck, Eye, EyeOff, Camera, X, MessageCircle } from 'lucide-react';
+
+const ROLE_DAILY_WA_TOPICS: Record<string, Array<{ key: string; label: string }>> = {
+  FARMER: [
+    { key: 'mandi', label: 'Daily Mandi Prices' },
+    { key: 'weather', label: 'Daily Weather & Spray Alert' },
+    { key: 'requests', label: 'Order & Service Updates' }
+  ],
+  CONSUMER: [
+    { key: 'fresh_crops', label: 'Daily Fresh Farm Crops' },
+    { key: 'mandi', label: 'Daily Produce & Mandi Rates' },
+    { key: 'requests', label: 'Order & Delivery Tracking' }
+  ],
+  AGRI_SHOP: [
+    { key: 'requests', label: 'Daily Fertilizer & Seed Orders' },
+    { key: 'mandi', label: 'District Crop & Input Trends' },
+    { key: 'weather', label: 'Local Farming Weather' }
+  ],
+  EQUIPMENT_PROVIDER: [
+    { key: 'requests', label: 'Daily Tractor & Drone Requests' },
+    { key: 'weather', label: 'Field Weather & Rain Alert' }
+  ],
+  AQUACULTURE_PROVIDER: [
+    { key: 'mandi', label: 'Daily Fish & Shrimp Rates' },
+    { key: 'weather', label: 'Coastal Weather & Pond Alert' },
+    { key: 'requests', label: 'Aqua Feed & Service Bookings' }
+  ],
+  AQUACULTURE: [
+    { key: 'mandi', label: 'Daily Fish & Shrimp Rates' },
+    { key: 'weather', label: 'Coastal Weather & Pond Alert' },
+    { key: 'requests', label: 'Aqua Feed & Service Bookings' }
+  ],
+  SERVICE_PROVIDER: [
+    { key: 'requests', label: 'Daily Soil, Drone & Repair Jobs' },
+    { key: 'weather', label: 'Spraying Wind & Weather Check' }
+  ],
+  DELIVERY_PARTNER: [
+    { key: 'requests', label: 'Daily Pickup & Delivery Queue' },
+    { key: 'weather', label: 'Route Weather & Rain Alert' }
+  ]
+};
 
 const Register: React.FC = () => {
   const { login } = useAuth();
@@ -61,6 +101,21 @@ const Register: React.FC = () => {
   // Document Upload State
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docFileName, setDocFileName] = useState<string>('');
+
+  // WhatsApp Opt-In & Selectable Daily Role Updates
+  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
+  const [selectedWaServices, setSelectedWaServices] = useState<string[]>(['mandi', 'weather']);
+
+  useEffect(() => {
+    const topics = ROLE_DAILY_WA_TOPICS[role] || ROLE_DAILY_WA_TOPICS.FARMER;
+    setSelectedWaServices(topics.slice(0, 2).map((item) => item.key));
+  }, [role]);
+
+  const toggleWaService = (key: string) => {
+    setSelectedWaServices((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  };
 
   // Profile Photo Upload State (Available for every role)
   const [avatarUrl, setAvatarUrl] = useState<string>('');
@@ -228,7 +283,9 @@ const Register: React.FC = () => {
         name,
         phone,
         whatsappNumber: phone.trim(),
-        whatsappOptIn: true,
+        whatsappOptIn,
+        whatsappServices: whatsappOptIn ? selectedWaServices : [],
+        dailyMandiSubscribed: whatsappOptIn && selectedWaServices.includes('mandi'),
         preferredLanguage: language,
         password,
         role,
@@ -267,7 +324,8 @@ const Register: React.FC = () => {
       // Mandatory Admin Approval Gate: Never log in directly when PENDING or missing token
       const status = data.verificationStatus || data.user?.verificationStatus || 'PENDING';
       if (!data.token || status !== 'APPROVED') {
-        navigate(`/login?role=${encodeURIComponent(role)}&pending=true&phone=${encodeURIComponent(phone)}`);
+        const waQuery = data.whatsappConnectLink ? `&wa=${encodeURIComponent(data.whatsappConnectLink)}` : '';
+        navigate(`/login?role=${encodeURIComponent(role)}&pending=true&phone=${encodeURIComponent(phone)}${waQuery}`);
         return;
       }
 
@@ -782,6 +840,50 @@ const Register: React.FC = () => {
               )}
             </div>
           )}
+
+          {/* WhatsApp Role Welcome & Selectable Daily Updates */}
+          <div className="bg-slate-950/35 backdrop-blur-sm p-4 rounded-2xl border border-emerald-400/35 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2">
+                <MessageCircle className="w-4 h-4 text-emerald-300 shrink-0" />
+                <span className="text-xs font-bold text-white">WhatsApp Welcome &amp; Daily Role Alerts</span>
+              </div>
+              <label className="flex items-center space-x-1.5 text-[11px] font-semibold text-emerald-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={whatsappOptIn}
+                  onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                  className="rounded border-white/30 text-emerald-500"
+                />
+                <span>Send to WhatsApp</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-200/90 leading-snug">
+              We send your AgriSmart welcome, role services, approval status, and selected daily updates directly to your mobile number:
+            </p>
+            {whatsappOptIn && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {(ROLE_DAILY_WA_TOPICS[role] || ROLE_DAILY_WA_TOPICS.FARMER).map((topic) => {
+                  const active = selectedWaServices.includes(topic.key);
+                  return (
+                    <button
+                      key={topic.key}
+                      type="button"
+                      onClick={() => toggleWaService(topic.key)}
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full border transition cursor-pointer ${
+                        active
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-300 shadow-sm'
+                          : 'bg-slate-900/60 text-slate-200 border-white/20 hover:bg-slate-800/80'
+                      }`}
+                    >
+                      {active ? '✓ ' : '+ '}
+                      {topic.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           {/* Submit Button */}
           <div className="pt-2 space-y-3">

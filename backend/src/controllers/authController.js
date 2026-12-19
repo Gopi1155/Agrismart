@@ -6,7 +6,14 @@ const path = require('path');
 const dotenv = require('dotenv');
 const User = require('../models/User');
 const { memoryStore } = require('../config/db');
-const { sendWelcomeWhatsApp, buildRoleWelcomeMessage, normalizePhone10, notifyUserWithTemplate } = require('../utils/whatsappService');
+const {
+  sendWelcomeWhatsApp,
+  sendRegistrationPendingWelcome,
+  buildRoleWelcomeMessage,
+  buildWhatsAppDeepLink,
+  normalizePhone10,
+  notifyUserWithTemplate
+} = require('../utils/whatsappService');
 
 const isMandiOptInRole = (role = '') =>
   ['FARMER', 'AQUACULTURE', 'AQUACULTURE_PROVIDER'].includes(String(role || '').toUpperCase());
@@ -98,6 +105,8 @@ exports.register = async (req, res) => {
       avatarUrl,
       whatsappNumber,
       whatsappOptIn,
+      whatsappServices,
+      dailyMandiSubscribed,
       preferredLanguage
     } = req.body;
 
@@ -130,7 +139,12 @@ exports.register = async (req, res) => {
     // Mandatory Admin Approval Gate: all public registrations start as PENDING until Admin approves
     const verificationStatus = 'PENDING';
     const docName = verificationDoc || (role !== 'CONSUMER' ? `${role}_Document_${Date.now()}.pdf` : '');
-    const promptPending = isMandiOptInRole(role);
+    const selectedWaServices = Array.isArray(whatsappServices)
+      ? whatsappServices.map((s) => String(s).trim().toLowerCase()).filter(Boolean)
+      : [];
+    const wantsDailyMandi = Boolean(dailyMandiSubscribed) || selectedWaServices.includes('mandi');
+    const wantsDailyUpdates = selectedWaServices.length > 0 || wantsDailyMandi;
+    const promptPending = isMandiOptInRole(role) && !wantsDailyMandi;
 
     let user = null;
 
@@ -168,7 +182,9 @@ exports.register = async (req, res) => {
           avatarUrl: cleanAvatarUrl,
           whatsappNumber: (whatsappNumber || cleanPhone).trim(),
           whatsappOptIn: whatsappOptIn !== undefined ? Boolean(whatsappOptIn) : true,
-          dailyMandiSubscribed: false,
+          whatsappServices: selectedWaServices,
+          dailyUpdatesSubscribed: wantsDailyUpdates,
+          dailyMandiSubscribed: wantsDailyMandi,
           dailyMandiPromptPending: promptPending,
           lastLoginAt: new Date(),
           preferredLanguage: preferredLanguage || 'en'
@@ -228,7 +244,9 @@ exports.register = async (req, res) => {
         avatarUrl: cleanAvatarUrl,
         whatsappNumber: (whatsappNumber || cleanPhone).trim(),
         whatsappOptIn: whatsappOptIn !== undefined ? Boolean(whatsappOptIn) : true,
-        dailyMandiSubscribed: false,
+        whatsappServices: selectedWaServices,
+        dailyUpdatesSubscribed: wantsDailyUpdates,
+        dailyMandiSubscribed: wantsDailyMandi,
         dailyMandiPromptPending: promptPending,
         lastLoginAt: new Date(),
         preferredLanguage: preferredLanguage || 'en',
@@ -240,20 +258,14 @@ exports.register = async (req, res) => {
 
     const token = generateToken(user);
 
-    // Send registration-pending confirmation on WhatsApp; full active welcome fires upon Admin approval
+    // Send Welcome + Pending Admin Approval + Full Role Services message immediately on WhatsApp
     let whatsappWelcome = null;
     if (user.whatsappOptIn !== false) {
-      whatsappWelcome = await notifyUserWithTemplate({
-        user,
-        eventType: 'REGISTRATION_PENDING',
-        templateKey: 'accountStatus',
-        vars: {
-          name: user.name,
-          district: user.district || 'India',
-          status: 'PENDING ADMIN APPROVAL'
-        }
-      });
+      whatsappWelcome = await sendRegistrationPendingWelcome(user);
     }
+
+    const publicWaNumber = String(process.env.WHATSAPP_PUBLIC_NUMBER || '').trim();
+    const whatsappConnectLink = publicWaNumber ? buildWhatsAppDeepLink(publicWaNumber, 'hlo') : '';
 
     return res.status(201).json({
       success: true,
@@ -261,7 +273,16 @@ exports.register = async (req, res) => {
       verificationStatus: 'PENDING',
       message: 'Account registration submitted successfully! Your account is PENDING Admin approval before you can log in.',
       whatsappWelcomePreview: buildRoleWelcomeMessage(user),
-      whatsappDelivery: whatsappWelcome ? { status: whatsappWelcome.status, provider: whatsappWelcome.provider, to: whatsappWelcome.to } : null,
+      whatsappConnectLink,
+      whatsappDelivery: whatsappWelcome
+        ? {
+            delivered: Boolean(whatsappWelcome.delivered),
+            status: whatsappWelcome.status,
+            provider: whatsappWelcome.provider,
+            to: whatsappWelcome.to,
+            errorDetail: whatsappWelcome.errorDetail || null
+          }
+        : null,
       user: {
         id: user._id,
         name: user.name,
