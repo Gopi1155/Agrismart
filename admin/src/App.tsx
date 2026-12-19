@@ -17,7 +17,7 @@ const ProtectedLayout: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="min-h-screen admin-mesh-bg text-white font-['Plus_Jakarta_Sans',sans-serif]">
       <AdminNavbar />
       <main className="pb-12">
         <Outlet />

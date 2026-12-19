@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, Lock, Phone, ArrowRight, CheckCircle2, AlertCircle, Eye, EyeOff, Crown, Star, MapPin } from 'lucide-react';
+import { AgriSmartLeafIcon } from '../components/AgriSmartLogo';
 
 const AdminLogin: React.FC = () => {
   const navigate = useNavigate();
@@ -97,19 +98,21 @@ const AdminLogin: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4 font-['Plus_Jakarta_Sans',sans-serif]">
-      <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl relative">
+    <div className="min-h-screen admin-mesh-bg text-white flex items-center justify-center p-4 font-['Plus_Jakarta_Sans',sans-serif]">
+      <div className="max-w-md w-full admin-card rounded-3xl p-6 sm:p-8 space-y-6 relative">
         
         {/* Header Branding */}
-        <div className="text-center space-y-2">
-          <div className="w-16 h-16 bg-gradient-to-tr from-amber-500/20 to-emerald-500/20 border border-amber-500/40 rounded-2xl flex items-center justify-center mx-auto text-amber-400 text-3xl shadow-inner">
-            👨‍💼
+        <div className="text-center space-y-2.5">
+          <div className="w-16 h-16 bg-white/95 border border-amber-300/70 ring-4 ring-amber-400/20 rounded-2xl flex items-center justify-center mx-auto shadow-xl p-2">
+            <AgriSmartLeafIcon size={44} />
           </div>
-          <span className="text-[10px] bg-amber-500 text-slate-950 font-black px-3 py-0.5 rounded-full uppercase tracking-wider">
-            AgriSmart Central Operations
-          </span>
+          <div>
+            <span className="text-[10px] bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black px-3 py-0.5 rounded-full uppercase tracking-wider shadow">
+              AgriSmart Central Operations
+            </span>
+          </div>
           <h1 className="text-2xl font-black text-white">Admin Portal Login</h1>
-          <p className="text-xs text-slate-400">Enter your assigned mobile number & security password</p>
+          <p className="text-xs text-slate-400">Enter your assigned mobile number &amp; security password</p>
         </div>
 
         {error && (
@@ -169,7 +172,7 @@ const AdminLogin: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black py-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm"
+              className="w-full admin-btn admin-btn-primary py-3 rounded-xl text-sm"
             >
               <span>{loading ? 'Authenticating Admin...' : 'Authenticate & Enter Console'}</span>
               <ArrowRight className="w-4 h-4" />

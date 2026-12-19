@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Shield, Users, ClipboardList, PhoneCall, History, LogOut, Crown, Star, MapPin, Globe, ChevronDown, Menu, X } from 'lucide-react';
 import { applyDistrictAdminTranslation } from './AdminRouteLanguageSync';
+import { AgriSmartLeafIcon } from './AgriSmartLogo';
 
 const SUPPORTED_LANGUAGES = [
   { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧' },
@@ -86,21 +87,22 @@ const AdminNavbar: React.FC = () => {
   ];
 
   return (
-    <nav className="bg-slate-900/95 backdrop-blur-xl border-b border-slate-800 text-white sticky top-0 z-40 shadow-2xl transition-all font-['Plus_Jakarta_Sans',sans-serif]">
+    <nav className="bg-slate-950/80 backdrop-blur-2xl border-b border-white/10 text-white sticky top-0 z-40 shadow-[0_12px_36px_-16px_rgba(2,6,23,0.9)] transition-all font-['Plus_Jakarta_Sans',sans-serif]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Top Utility Row: Brand & Role on Left, Language & Exit on Right */}
         <div className="flex justify-between items-center gap-3 py-3">
           <Link to="/" className="flex items-center gap-3 min-w-0 group">
-            <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-xl font-black shadow-lg shrink-0 group-hover:scale-105 transition-transform duration-300 ${
-              isSuperAdmin ? 'bg-gradient-to-tr from-amber-500 to-amber-600 text-slate-950' : 'bg-gradient-to-tr from-emerald-500 to-emerald-600 text-slate-950'
+            <div className={`w-11 h-11 rounded-2xl bg-white/95 flex items-center justify-center p-1.5 shadow-lg shrink-0 group-hover:scale-105 transition-transform duration-200 border ${
+              isSuperAdmin ? 'border-amber-300/70 ring-2 ring-amber-400/35' : 'border-emerald-300/70 ring-2 ring-emerald-400/35'
             }`}>
-              {isSuperAdmin ? '👑' : '⭐'}
+              <AgriSmartLeafIcon size={30} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-base sm:text-lg font-black tracking-tight text-white whitespace-nowrap">
-                  AGRISMART ADMIN
+                  <span>Agri</span><span className="text-emerald-400">Smart</span>{' '}
+                  <span className="text-amber-400">ADMIN</span>
                 </span>
                 {isSuperAdmin ? (
                   <span className="text-[10px] bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black px-2.5 py-0.5 rounded-full uppercase inline-flex items-center gap-1 shadow-sm whitespace-nowrap shrink-0">
@@ -145,7 +147,7 @@ const AdminNavbar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsLangDropdownOpen(!isLangDropdownOpen)}
-                  className="bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/50 px-3 py-2 rounded-xl flex items-center gap-1.5 transition text-xs font-black shadow-sm text-emerald-300 whitespace-nowrap"
+                  className="admin-btn admin-btn-glass !border-emerald-500/45 px-3 py-2 rounded-xl text-xs text-emerald-300 whitespace-nowrap"
                   title="Choose District Admin Language"
                 >
                   <Globe className="w-3.5 h-3.5 text-emerald-400" />
@@ -189,9 +191,9 @@ const AdminNavbar: React.FC = () => {
 
             <button
               onClick={handleLogout}
-              className="hidden sm:inline-flex bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 text-rose-200 px-3.5 py-2 rounded-xl items-center gap-1.5 transition font-black shadow whitespace-nowrap cursor-pointer"
+              className="hidden sm:inline-flex admin-btn admin-btn-danger px-3.5 py-2 rounded-xl whitespace-nowrap"
             >
-              <LogOut className="w-4 h-4 text-rose-400" />
+              <LogOut className="w-4 h-4 text-rose-300" />
               <span>Exit Admin</span>
             </button>
 
@@ -207,7 +209,7 @@ const AdminNavbar: React.FC = () => {
         </div>
 
         {/* Desktop Secondary Navigation Strip: Single-line clean tabs, never overflows */}
-        <div className="hidden md:flex items-center gap-2 py-2.5 border-t border-slate-800/80 overflow-x-auto text-xs font-black">
+        <div className="hidden md:flex items-center gap-2 py-2.5 border-t border-white/10 overflow-x-auto text-xs font-black">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.to;
@@ -215,12 +217,12 @@ const AdminNavbar: React.FC = () => {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition whitespace-nowrap shrink-0 border ${
+                className={`admin-nav-pill px-3.5 py-2 rounded-xl flex items-center gap-1.5 whitespace-nowrap shrink-0 border ${
                   isActive
-                    ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md'
+                    ? 'admin-nav-pill-active'
                     : item.highlight
-                    ? 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300'
-                    : 'bg-slate-800/70 hover:bg-slate-800 border-slate-700/80 text-slate-200 hover:text-amber-300'
+                    ? 'bg-amber-500/12 hover:bg-amber-500/22 border-amber-400/35 text-amber-200'
+                    : 'bg-slate-800/70 hover:bg-slate-800 border-white/15 text-slate-200 hover:text-amber-300 hover:border-amber-400/35'
                 }`}
               >
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-slate-950' : item.colorClass}`} />
@@ -256,9 +258,9 @@ const AdminNavbar: React.FC = () => {
             </div>
             <button
               onClick={handleLogout}
-              className="w-full bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 text-rose-200 px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-2 font-black"
+              className="w-full admin-btn admin-btn-danger px-3.5 py-2.5 rounded-xl font-black"
             >
-              <LogOut className="w-4 h-4 text-rose-400" />
+              <LogOut className="w-4 h-4 text-rose-300" />
               <span>Exit Admin</span>
             </button>
           </div>

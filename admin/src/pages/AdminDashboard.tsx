@@ -85,12 +85,18 @@ const AdminDashboard: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       
       {/* Admin Title & Role Banner */}
-      <div className={`p-6 sm:p-8 rounded-3xl border shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 ${
+      <div className={`admin-card p-6 sm:p-8 rounded-3xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative overflow-hidden ${
         isSuperAdmin
-          ? 'bg-gradient-to-r from-slate-900 via-slate-800 to-amber-950/40 border-amber-500/40'
-          : 'bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950/40 border-emerald-500/40'
+          ? '!border-amber-400/35'
+          : '!border-emerald-400/35'
       }`}>
-        <div className="space-y-1">
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute -right-16 -top-16 w-64 h-64 rounded-full blur-3xl opacity-30 ${
+            isSuperAdmin ? 'bg-amber-500' : 'bg-emerald-500'
+          }`}
+        />
+        <div className="space-y-1 relative z-10">
           <div className="flex items-center space-x-2">
             {isSuperAdmin ? (
               <span className="text-xs bg-amber-500 text-slate-950 font-black px-3 py-0.5 rounded-full uppercase flex items-center gap-1 shadow">
@@ -117,13 +123,13 @@ const AdminDashboard: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-          <Link to="/requests" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-5 py-2.5 rounded-xl text-xs flex items-center space-x-2 shadow-lg transition whitespace-nowrap">
+        <div className="flex flex-col sm:flex-row gap-2.5 shrink-0 relative z-10">
+          <Link to="/requests" className="admin-btn admin-btn-primary px-5 py-2.5 rounded-xl text-xs whitespace-nowrap">
             <span>Open Request Console</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
           {isSuperAdmin && (
-            <Link to="/district-admins" className="bg-slate-700 hover:bg-slate-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center space-x-1 transition border border-slate-600 whitespace-nowrap">
+            <Link to="/district-admins" className="admin-btn admin-btn-glass px-4 py-2.5 rounded-xl text-xs whitespace-nowrap">
               <Shield className="w-3.5 h-3.5 text-amber-400" />
               <span>Manage Admins</span>
             </Link>
@@ -141,37 +147,37 @@ const AdminDashboard: React.FC = () => {
           {/* Main User Telemetry Cards (Balanced 7-column row on desktop) */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-3">
             
-            <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700">
+            <div className="admin-kpi-card p-4 rounded-2xl">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Farmers</span>
               <span className="text-2xl font-black text-amber-400">{stats.users.farmers}</span>
             </div>
 
-            <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700">
+            <div className="admin-kpi-card p-4 rounded-2xl">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Consumers</span>
               <span className="text-2xl font-black text-blue-400">{stats.users.consumers}</span>
             </div>
 
-            <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700">
+            <div className="admin-kpi-card p-4 rounded-2xl">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Agri Shops</span>
               <span className="text-2xl font-black text-emerald-400">{stats.users.agriShops}</span>
             </div>
 
-            <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700">
+            <div className="admin-kpi-card p-4 rounded-2xl">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Equipment Providers</span>
               <span className="text-2xl font-black text-orange-400">{stats.users.equipmentProviders}</span>
             </div>
 
-            <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700">
+            <div className="admin-kpi-card p-4 rounded-2xl">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Service Providers</span>
               <span className="text-2xl font-black text-purple-400">{stats.users.serviceProviders}</span>
             </div>
 
-            <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700">
+            <div className="admin-kpi-card p-4 rounded-2xl">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Delivery Partners</span>
               <span className="text-2xl font-black text-teal-400">{stats.users.deliveryPartners}</span>
             </div>
 
-            <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700">
+            <div className="admin-kpi-card p-4 rounded-2xl">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Aquaculture</span>
               <span className="text-2xl font-black text-cyan-400">{stats.users.aquacultureProviders || 0}</span>
             </div>
@@ -181,7 +187,7 @@ const AdminDashboard: React.FC = () => {
           {/* Core Service Request Telemetry */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             
-            <div className="bg-slate-800 p-6 rounded-3xl border border-slate-700 space-y-2">
+            <div className="admin-kpi-card p-6 rounded-3xl space-y-2">
               <span className="text-xs text-slate-400 uppercase font-bold">Pending Verifications</span>
               <div className="flex justify-between items-baseline">
                 <span className="text-3xl font-black text-amber-400">{stats.users.pendingVerifications}</span>
@@ -189,7 +195,7 @@ const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-slate-800 p-6 rounded-3xl border border-slate-700 space-y-2">
+            <div className="admin-kpi-card p-6 rounded-3xl space-y-2">
               <span className="text-xs text-slate-400 uppercase font-bold">
                 {isSuperAdmin ? 'Active Global Requests' : `Active ${user?.district || 'Guntur'} Requests`}
               </span>
@@ -199,7 +205,7 @@ const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-slate-800 p-6 rounded-3xl border border-slate-700 space-y-2">
+            <div className="admin-kpi-card p-6 rounded-3xl space-y-2">
               <span className="text-xs text-slate-400 uppercase font-bold">Processed Platform Value</span>
               <div className="flex justify-between items-baseline">
                 <span className="text-3xl font-black text-blue-400">₹{stats.finance.totalRevenueProcessed}</span>
