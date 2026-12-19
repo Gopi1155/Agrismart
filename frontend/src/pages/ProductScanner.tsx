@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useLanguage, applyGoogleTranslation } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
 import { Product } from '../types';
@@ -109,6 +109,15 @@ const ProductScanner: React.FC = () => {
       stopCameraStream();
     };
   }, []);
+
+  useEffect(() => {
+    if (!language || language === 'en') return;
+    if (!scannedProduct && !notAgroInfo && !errorMsg) return;
+    const timer = setTimeout(() => {
+      applyGoogleTranslation(language, true);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [scannedProduct, notAgroInfo, errorMsg, language]);
 
   // Live barcode detection loop while camera modal is open (when browser supports BarcodeDetector)
   useEffect(() => {

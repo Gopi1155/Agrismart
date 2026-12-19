@@ -625,6 +625,22 @@ const findMatchedCatalogProducts = async ({ productName = '', brand = '', catego
     .slice(0, 4);
 };
 
+const AI_LANGUAGE_NAMES = {
+  en: 'English',
+  te: 'Telugu (తెలుగు)',
+  hi: 'Hindi (हिन्दी)',
+  ta: 'Tamil (தமிழ்)',
+  kn: 'Kannada (ಕನ್ನಡ)',
+  ml: 'Malayalam (മലയാളം)',
+  mr: 'Marathi (मराठी)',
+  bn: 'Bengali (বাংলা)',
+  gu: 'Gujarati (ગુજરાતી)',
+  pa: 'Punjabi (ਪੰਜਾਬੀ)',
+  or: 'Odia (ଓଡ଼ିଆ)',
+  as: 'Assamese (অসমীয়া)',
+  ur: 'Urdu (اردو)'
+};
+
 // @desc    AI Fertilizer & Agro-Product Scanner (Label, Bag/Bottle Photo & Barcode)
 // @route   POST /api/ai/scan-product
 // @access  Private
@@ -644,6 +660,8 @@ exports.scanProduct = async (req, res) => {
     const cleanBarcode = String(barcode || '').trim();
     const cleanQuery = String(query || '').trim();
     const hasImage = Boolean(imageBase64 && typeof imageBase64 === 'string');
+    const langCode = String(language || 'en').trim().toLowerCase();
+    const targetLanguageName = AI_LANGUAGE_NAMES[langCode] || 'English';
 
     if (!hasImage && !cleanBarcode && !cleanQuery) {
       return res.status(400).json({
@@ -663,16 +681,16 @@ Inputs provided:
 - Image attached: ${hasImage ? 'YES' : 'NO'}
 - Scanned Barcode / QR / Code: ${cleanBarcode || 'None'}
 - Typed / Searched Product Name: ${cleanQuery || 'None'}
-- Farmer Preferred Language Code: ${language || 'en'}
+- Farmer Preferred Output Language: ${targetLanguageName} (code: ${langCode})
 
 MANDATORY INSTRUCTIONS:
 1. SUBJECT & AUTHENTICITY VERIFICATION (DO NOT INVENT DATA):
 ${hasImage ? `- Examine the image carefully. If it is clearly NOT an agricultural product, fertilizer, pesticide, seed packet, soil conditioner, or farm input (for example: selfie, animal, car, blank wall, notebook, random receipt, or fake/blank bag with no identifiable agro label):
-Set "isAgroProduct": false, "detectedObject": "<what is actually in the photo>", and "rejectionReason": "This photo does not show a recognizable fertilizer bag, pesticide bottle, seed pack, or farm input. Please scan the front product label clearly."` : `- No photo is attached. If the barcode or product name is unknown, fake, random numbers (e.g. 9999999999), gibberish, or NOT a real agricultural fertilizer/pesticide/seed/farm input:
-NEVER guess or invent a fertilizer! Set "isAgroProduct": false, "detectedObject": "<scanned code or query>", and "rejectionReason": "This barcode or name could not be verified as a real agricultural product. Please take a clear photo of the product front label (brand & NPK text)."`}
+Set "isAgroProduct": false, "detectedObject": "<what is actually in the photo in ${targetLanguageName}>", and "rejectionReason": "<Clear rejection message written in ${targetLanguageName} explaining it is not an agricultural product and asking to scan the front product label>"` : `- No photo is attached. If the barcode or product name is unknown, fake, random numbers (e.g. 9999999999), gibberish, or NOT a real agricultural fertilizer/pesticide/seed/farm input:
+NEVER guess or invent a fertilizer! Set "isAgroProduct": false, "detectedObject": "<scanned code or query>", and "rejectionReason": "<Message in ${targetLanguageName} explaining this barcode/name could not be verified as a real agricultural product and asking for a photo of the front label>"`}
 2. ONLY IF it IS a real agricultural product:
-- Read any visible brand, NPK ratio (e.g. 46% N, 18-46-0, 19-19-19), active ingredient, MRP, batch/FCO number, net weight, or barcode from the packaging.
-- Provide practical, safe farmer guidance in clear English (keep technical NPK/dosage numbers crystal clear).
+- Read any visible brand, NPK ratio (e.g. 46% N, 18-46-0, 19-19-19), active ingredient, MRP, batch/FCO number, net weight, or barcode/QR from the packaging.
+- Write ALL text values ("productName", "detectedObject", "npkOrActiveIngredient", "compositionDetails", "description", "suitableCrops", "recommendedDosage", "bestApplicationStage", "estimatedMarketPrice", "safetyAndPrecautions", "compatibilityNotes", "authenticityCheckTips") in natural, farmer-friendly **${targetLanguageName}**, while keeping standard numbers/units/symbols (like 18-46-0, 46% N, ₹, kg, ml/L, FCO) clear and keeping JSON keys strictly in English.
 
 Respond with valid JSON ONLY matching this exact schema:
 {
