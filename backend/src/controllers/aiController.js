@@ -666,10 +666,13 @@ Inputs provided:
 - Farmer Preferred Language Code: ${language || 'en'}
 
 MANDATORY INSTRUCTIONS:
-${hasImage && !cleanQuery && !cleanBarcode ? `1. Examine the image carefully. If it is clearly NOT an agricultural product, fertilizer, pesticide, seed packet, soil conditioner, or farm input (for example: selfie, animal, car, blank wall, unrelated receipt):
-Set "isAgroProduct": false, "detectedObject": "<what is in the photo>", and "rejectionReason": "This photo does not show a fertilizer bag, pesticide bottle, seed pack, or farm input. Please scan the product label or front of the bag clearly."` : `1. Identify the fertilizer, pesticide, seed, or agricultural input from the image label/barcode/text.`}
-2. Read any visible brand, NPK ratio (e.g. 46% N, 18-46-0, 19-19-19), active ingredient, MRP, batch/FCO number, net weight, or barcode from the packaging.
-3. Provide practical, safe farmer guidance in clear English (keep technical NPK/dosage numbers crystal clear).
+1. SUBJECT & AUTHENTICITY VERIFICATION (DO NOT INVENT DATA):
+${hasImage ? `- Examine the image carefully. If it is clearly NOT an agricultural product, fertilizer, pesticide, seed packet, soil conditioner, or farm input (for example: selfie, animal, car, blank wall, notebook, random receipt, or fake/blank bag with no identifiable agro label):
+Set "isAgroProduct": false, "detectedObject": "<what is actually in the photo>", and "rejectionReason": "This photo does not show a recognizable fertilizer bag, pesticide bottle, seed pack, or farm input. Please scan the front product label clearly."` : `- No photo is attached. If the barcode or product name is unknown, fake, random numbers (e.g. 9999999999), gibberish, or NOT a real agricultural fertilizer/pesticide/seed/farm input:
+NEVER guess or invent a fertilizer! Set "isAgroProduct": false, "detectedObject": "<scanned code or query>", and "rejectionReason": "This barcode or name could not be verified as a real agricultural product. Please take a clear photo of the product front label (brand & NPK text)."`}
+2. ONLY IF it IS a real agricultural product:
+- Read any visible brand, NPK ratio (e.g. 46% N, 18-46-0, 19-19-19), active ingredient, MRP, batch/FCO number, net weight, or barcode from the packaging.
+- Provide practical, safe farmer guidance in clear English (keep technical NPK/dosage numbers crystal clear).
 
 Respond with valid JSON ONLY matching this exact schema:
 {
@@ -738,31 +741,15 @@ Respond with valid JSON ONLY matching this exact schema:
         }
       }
 
-      if (!kbMatch && cleanQuery) {
-        kbMatch = {
-          productName: cleanQuery,
-          brand: 'Verified Agro Input Brand',
-          category: 'FERTILIZER',
-          npkOrActiveIngredient: 'Check NPK / Active Ingredient % printed on package front',
-          compositionDetails: `Searched / Scanned Input: ${cleanQuery}${cleanBarcode ? ` (Code: ${cleanBarcode})` : ''}.`,
-          description: `Agricultural crop input guidance for "${cleanQuery}". Always verify FCO/CIB&RC registration and expiry date printed on the bag or bottle before field application.`,
-          suitableCrops: ['Paddy', 'Cotton', 'Chilli', 'Vegetables', 'Pulses'],
-          recommendedDosage: 'Follow exact manufacturer label dosage per acre / per litre of water based on soil test and crop stage.',
-          bestApplicationStage: 'Apply as recommended on label (basal at sowing or foliar during active vegetative growth).',
-          estimatedMarketPrice: 'Check printed Govt / Company MRP on pack before paying',
-          safetyAndPrecautions: [
-            'Verify expiry date and unbroken factory seal before purchase.',
-            'Do not exceed recommended label dose.',
-            'Keep stored in a cool, dry place away from children and livestock feed.'
-          ],
-          compatibilityNotes: 'Perform a small jar compatibility test before mixing with other sprays.',
-          authenticityCheckTips: [
-            'Ask the dealer for an official GST bill showing batch number.',
-            'Scan package QR/hologram where provided.'
-          ]
-        };
-      } else if (!kbMatch) {
-        kbMatch = fertilizerKnowledgeBase[0];
+      if (!kbMatch) {
+        return res.json({
+          success: true,
+          isAgroProduct: false,
+          detectedObject: cleanBarcode || cleanQuery || 'Unrecognized product or code',
+          message:
+            'This barcode or product name could not be verified as a known fertilizer or agro-input. Please capture a clear photo of the bag/bottle front label or search a standard input (e.g. Urea, DAP 18-46-0, MOP, NPK 19-19-19).',
+          source: 'AGRISMART_PRODUCT_ENGINE'
+        });
       }
 
       scannedProduct = {
