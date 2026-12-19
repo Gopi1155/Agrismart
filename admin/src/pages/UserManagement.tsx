@@ -11,6 +11,9 @@ const UserManagement: React.FC = () => {
 
   // Document Inspection Modal State
   const [docViewerUser, setDocViewerUser] = useState<any | null>(null);
+  const [docPreview, setDocPreview] = useState<{ url: string; mime: string; filename: string } | null>(null);
+  const [docLoadError, setDocLoadError] = useState('');
+  const [docLoading, setDocLoading] = useState(false);
 
   // Rejection Modal State
   const [rejectModalUser, setRejectModalUser] = useState<any | null>(null);
@@ -49,9 +52,12 @@ const UserManagement: React.FC = () => {
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
   const adminDistrict = currentUser?.managedDistrict || currentUser?.district || 'Guntur';
 
-  const handleOpenProtectedDoc = async (rawFilename: string) => {
+  const handleOpenProtectedDoc = async (rawFilename: string, openNewTab = true) => {
     const cleanFile = String(rawFilename || '').replace(/^\/?(api\/)?uploads\//, '');
     if (!cleanFile) return;
+
+    setDocLoading(true);
+    setDocLoadError('');
 
     const token = localStorage.getItem('agrismart_token');
     const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
@@ -61,20 +67,39 @@ const UserManagement: React.FC = () => {
       `http://localhost:5000/api/uploads/${encodeURIComponent(cleanFile)}`
     ];
 
+    let lastStatus = 0;
     for (const url of endpoints) {
       try {
         const res = await fetch(url, { headers });
+        lastStatus = res.status;
         if (res.ok) {
           const blob = await res.blob();
+          const mime = blob.type || res.headers.get('content-type') || 'application/octet-stream';
           const objectUrl = URL.createObjectURL(blob);
-          window.open(objectUrl, '_blank', 'noopener,noreferrer');
-          setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+          setDocPreview((prev) => {
+            if (prev?.url) URL.revokeObjectURL(prev.url);
+            return { url: objectUrl, mime, filename: cleanFile };
+          });
+          if (openNewTab) {
+            window.open(objectUrl, '_blank', 'noopener,noreferrer');
+          }
+          setDocLoading(false);
           return;
         }
       } catch (e) {}
     }
 
-    alert('Unable to load KYC file. Please ensure the file exists and your admin session is active.');
+    setDocLoading(false);
+    const reason =
+      lastStatus === 401 || lastStatus === 403
+        ? 'Your Admin session expired or lacks permission. Please sign out and log in again.'
+        : lastStatus === 404
+        ? 'This KYC file was not found on the server (older files uploaded before database persistence may have been cleared on server restart).'
+        : 'Unable to load KYC file. Please ensure the file exists and your admin session is active.';
+    setDocLoadError(reason);
+    if (openNewTab) {
+      alert(reason);
+    }
   };
 
   const fetchUsers = async () => {
@@ -261,6 +286,27 @@ const UserManagement: React.FC = () => {
     } catch (e) {
       console.error(e);
     }
+  };
+
+  const openDocViewerModal = (targetUser: any) => {
+    setDocPreview((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+    setDocLoadError('');
+    setDocViewerUser(targetUser);
+    if (targetUser?.verificationDoc) {
+      handleOpenProtectedDoc(targetUser.verificationDoc, false);
+    }
+  };
+
+  const closeDocViewerModal = () => {
+    setDocPreview((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+    setDocLoadError('');
+    setDocViewerUser(null);
   };
 
   const openRejectModal = (user: any) => {
@@ -604,13 +650,13 @@ const UserManagement: React.FC = () => {
                     <div className="flex items-center space-x-2">
                       <FileText className="w-4 h-4 text-amber-400 shrink-0" />
                       <span>
-                        Verification Document File: <strong className="text-white underline font-mono cursor-pointer" onClick={() => setDocViewerUser(u)}>{u.verificationDoc || `${u.role}_Doc_${u.phone}.pdf`}</strong>
+                        Verification Document File: <strong className="text-white underline font-mono cursor-pointer" onClick={() => openDocViewerModal(u)}>{u.verificationDoc || `${u.role}_Doc_${u.phone}.pdf`}</strong>
                       </span>
                     </div>
 
                     <div className="flex items-center space-x-2 shrink-0">
                       <button
-                        onClick={() => setDocViewerUser(u)}
+                        onClick={() => openDocViewerModal(u)}
                         className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-3.5 py-1.5 rounded-xl text-xs flex items-center space-x-1.5 transition shadow"
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -856,13 +902,13 @@ const UserManagement: React.FC = () => {
           <div className="bg-slate-900 rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 border border-slate-700 shadow-2xl relative text-white max-h-[90vh] overflow-y-auto">
             
             <button
-              onClick={() => setDocViewerUser(null)}
+              onClick={closeDocViewerModal}
               className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition"
             >
               <X className="w-5 h-5" />
             </button>
 
-            {/* Header */}
+              {/* Header */}
             <div className="flex items-center space-x-3 border-b border-slate-800 pb-4">
               <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-400 shrink-0">
                 <FileText className="w-7 h-7" />
@@ -880,6 +926,48 @@ const UserManagement: React.FC = () => {
                 <p className="text-xs text-slate-400">Attached File: <strong className="text-amber-300 font-mono underline">{docViewerUser.verificationDoc}</strong></p>
               </div>
             </div>
+
+            {/* Live Uploaded KYC File Inline Preview */}
+            {docLoading && (
+              <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 text-center text-xs font-bold text-amber-300 animate-pulse">
+                Loading uploaded KYC file...
+              </div>
+            )}
+
+            {docLoadError && (
+              <div className="bg-rose-950/70 border border-rose-500/50 rounded-2xl p-4 text-xs font-bold text-rose-200 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{docLoadError}</span>
+              </div>
+            )}
+
+            {docPreview && (
+              <div className="bg-slate-950 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-emerald-400">Uploaded KYC File Preview</span>
+                  <a
+                    href={docPreview.url}
+                    download={docPreview.filename}
+                    className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-[11px]"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download File
+                  </a>
+                </div>
+                {docPreview.mime.startsWith('image/') ? (
+                  <img
+                    src={docPreview.url}
+                    alt={`KYC document for ${docViewerUser.name}`}
+                    className="max-h-72 w-auto mx-auto rounded-xl border border-slate-700 object-contain"
+                  />
+                ) : (
+                  <iframe
+                    src={docPreview.url}
+                    title={`KYC document for ${docViewerUser.name}`}
+                    className="w-full h-72 rounded-xl border border-slate-700 bg-white"
+                  />
+                )}
+              </div>
+            )}
 
             {/* Simulated PDF / Certificate Visual Card */}
             <div className="bg-slate-950 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-inner relative overflow-hidden">
@@ -984,7 +1072,7 @@ const UserManagement: React.FC = () => {
             {/* Action Footer */}
             <div className="flex flex-col sm:flex-row justify-between items-center gap-3 pt-2">
               <button
-                onClick={() => setDocViewerUser(null)}
+                onClick={closeDocViewerModal}
                 className="w-full sm:w-auto px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition"
               >
                 Close Inspection Window

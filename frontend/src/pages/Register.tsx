@@ -168,22 +168,30 @@ const Register: React.FC = () => {
     try {
       let uploadedDocName = docFileName || (role !== 'CONSUMER' ? `${role}_Doc_${Date.now()}.pdf` : '');
 
-      // Upload actual physical document file to server
+      // Upload actual physical document file to server (stored persistently in MongoDB + disk)
       if (docFile) {
-        try {
-          const formData = new FormData();
-          formData.append('document', docFile);
-          const uploadRes = await fetch('/api/auth/upload-doc', {
-            method: 'POST',
-            body: formData
-          });
-          const uploadData = await uploadRes.json();
-          if (uploadData.success && uploadData.filename) {
-            uploadedDocName = uploadData.filename;
+        const formData = new FormData();
+        formData.append('document', docFile);
+        let uploadRes: Response | null = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            uploadRes = await fetch('/api/auth/upload-doc', {
+              method: 'POST',
+              body: formData
+            });
+            if (uploadRes.ok) break;
+          } catch (netErr) {
+            if (attempt === 1) throw netErr;
           }
-        } catch (uploadErr) {
-          console.warn('Document upload warning, using filename:', uploadErr);
         }
+        const uploadData = uploadRes ? await uploadRes.json().catch(() => ({})) : {};
+        if (!uploadRes || !uploadRes.ok || !uploadData.success || !uploadData.filename) {
+          throw new Error(
+            uploadData.message ||
+              'Could not upload verification document. Please use JPG, PNG, WEBP, or PDF (max 15MB) and try again.'
+          );
+        }
+        uploadedDocName = uploadData.filename;
       }
 
       const payload = {

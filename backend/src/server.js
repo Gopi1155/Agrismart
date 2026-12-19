@@ -80,13 +80,15 @@ app.use(express.urlencoded({ limit: '25mb', extended: true }));
 const { protect } = require('./middleware/auth');
 const mongoose = require('mongoose');
 const User = require('./models/User');
+const KycFile = require('./models/KycFile');
 const { memoryStore } = require('./config/db');
 
 const uploadsRootDir = path.resolve(__dirname, '../uploads');
 
 const serveProtectedUpload = async (req, res) => {
   try {
-    const safeFilename = path.basename(req.params.filename || '');
+    const rawParam = decodeURIComponent(String(req.params.filename || '')).replace(/^\/?(api\/)?uploads\//, '');
+    const safeFilename = path.basename(rawParam);
     if (!safeFilename || safeFilename.startsWith('.')) {
       return res.status(400).json({ success: false, message: 'Invalid document filename.' });
     }
@@ -126,13 +128,37 @@ const serveProtectedUpload = async (req, res) => {
       });
     }
 
-    if (!fs.existsSync(resolvedPath)) {
-      return res.status(404).json({ success: false, message: 'KYC document file not found.' });
+    if (fs.existsSync(resolvedPath)) {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.sendFile(resolvedPath);
     }
 
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, no-store');
-    return res.sendFile(resolvedPath);
+    // Fallback to persistent MongoDB / memoryStore KYC storage (survives Render sleep/redeploy)
+    let storedDoc = null;
+    if (mongoose.connection.readyState === 1) {
+      try {
+        storedDoc = await KycFile.findOne({ filename: safeFilename }).lean();
+      } catch (e) {
+        storedDoc = null;
+      }
+    }
+    if (!storedDoc && Array.isArray(memoryStore.kycFiles)) {
+      storedDoc = memoryStore.kycFiles.find((f) => f.filename === safeFilename) || null;
+    }
+
+    if (storedDoc && storedDoc.data) {
+      const buf = Buffer.isBuffer(storedDoc.data)
+        ? storedDoc.data
+        : Buffer.from(storedDoc.data.buffer || storedDoc.data);
+      res.setHeader('Content-Type', storedDoc.mimeType || 'application/octet-stream');
+      res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.send(buf);
+    }
+
+    return res.status(404).json({ success: false, message: 'KYC document file not found.' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
