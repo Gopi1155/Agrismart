@@ -325,7 +325,9 @@ const Register: React.FC = () => {
       const status = data.verificationStatus || data.user?.verificationStatus || 'PENDING';
       if (!data.token || status !== 'APPROVED') {
         const waQuery = data.whatsappConnectLink ? `&wa=${encodeURIComponent(data.whatsappConnectLink)}` : '';
-        navigate(`/login?role=${encodeURIComponent(role)}&pending=true&phone=${encodeURIComponent(phone)}${waQuery}`);
+        navigate(`/login?role=${encodeURIComponent(role)}&pending=true&phone=${encodeURIComponent(phone)}${waQuery}`, {
+          state: { whatsappDelivery: data.whatsappDelivery || null }
+        });
         return;
       }
 

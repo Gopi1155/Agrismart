@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { UserRole } from '../types';
@@ -24,7 +24,9 @@ const Login: React.FC = () => {
   const { login } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
+  const regWaDelivery = (location.state as any)?.whatsappDelivery || null;
 
   const roleParam = (searchParams.get('role') as UserRole | null) || (localStorage.getItem('agrismart_selected_role') as UserRole | null);
   const roleBgImage = getRoleBgImage(roleParam);
@@ -170,6 +172,23 @@ const Login: React.FC = () => {
               <p className="text-[11px] leading-relaxed text-amber-100/90">
                 Your account registration, role services, and WhatsApp welcome have been submitted for Admin review. You will receive updates on your registered WhatsApp number and can log in once approved.
               </p>
+              {regWaDelivery && (
+                <div
+                  className={`p-2 rounded-xl border text-[11px] leading-snug ${
+                    regWaDelivery.delivered
+                      ? 'bg-emerald-950/60 border-emerald-400/40 text-emerald-200'
+                      : 'bg-rose-950/60 border-rose-400/40 text-rose-200'
+                  }`}
+                >
+                  <strong>WhatsApp Status ({regWaDelivery.provider || 'unknown'} • {regWaDelivery.status || 'UNKNOWN'}):</strong>{' '}
+                  {regWaDelivery.delivered
+                    ? `Dispatched to ${regWaDelivery.to || phone}.`
+                    : regWaDelivery.errorDetail ||
+                      (regWaDelivery.provider === 'sandbox_preview'
+                        ? 'Render server is in Preview Mode (WHATSAPP_TOKEN or WHATSAPP_PHONE_NUMBER_ID not set on Render).'
+                        : 'Message could not be delivered yet.')}
+                </div>
+              )}
               {waConnectParam && (
                 <a
                   href={waConnectParam}
