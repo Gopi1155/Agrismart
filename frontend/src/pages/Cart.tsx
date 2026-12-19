@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { ShoppingBag, Trash2, Plus, Minus, ArrowRight, ShieldAlert, CheckCircle2, AlertCircle } from 'lucide-react';
 
 const Cart: React.FC = () => {
@@ -218,14 +219,24 @@ const Cart: React.FC = () => {
 
               {/* Requirement Notes */}
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Additional Notes for AgriSmart Team</label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={e => setNotes(e.target.value)}
-                  placeholder="e.g. Urgent required by Friday morning for crop transplantation"
-                  className="w-full bg-agri-bg border border-agri-200 rounded-xl p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agri-500"
-                />
+                <label htmlFor="cart-order-notes" className="block text-xs font-bold text-gray-700 mb-1">Additional Notes for AgriSmart Team</label>
+                <div className="relative">
+                  <textarea
+                    id="cart-order-notes"
+                    rows={2}
+                    value={notes}
+                    onChange={e => setNotes(e.target.value)}
+                    placeholder="e.g. Urgent required by Friday morning for crop transplantation"
+                    className="w-full bg-agri-bg border border-agri-200 rounded-xl p-2.5 pr-11 text-xs focus:outline-none focus:ring-2 focus:ring-agri-500"
+                  />
+                  <SpeechMicButton
+                    value={notes}
+                    onResult={setNotes}
+                    mode="append"
+                    position="top"
+                    ariaLabel="Speak additional order notes"
+                  />
+                </div>
               </div>
 
               <button

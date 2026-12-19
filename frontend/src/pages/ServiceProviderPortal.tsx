@@ -6,6 +6,7 @@ import { useLoginPrompt } from '../context/LoginPromptContext';
 import { RequestData } from '../types';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { Wrench, Plus, CheckCircle2, Shield, Phone, AlertCircle, Headphones } from 'lucide-react';
 
 const ServiceProviderPortal: React.FC = () => {
@@ -293,15 +294,24 @@ const ServiceProviderPortal: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-gray-700 mb-1">Service Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={e => setTitle(e.target.value)}
-                  placeholder="e.g. 12-Parameter Lab Soil & Nutrient Testing"
-                  className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
-                />
+                <label htmlFor="srv-prov-title" className="block font-bold text-gray-700 mb-1">Service Title *</label>
+                <div className="relative">
+                  <input
+                    id="srv-prov-title"
+                    type="text"
+                    required
+                    value={title}
+                    onChange={e => setTitle(e.target.value)}
+                    placeholder="e.g. 12-Parameter Lab Soil & Nutrient Testing"
+                    className="w-full bg-white border border-gray-300 rounded-xl pl-3 pr-11 py-2 text-sm font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+                  />
+                  <SpeechMicButton
+                    value={title}
+                    onResult={setTitle}
+                    mode="replace"
+                    ariaLabel="Speak service title"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -345,14 +355,24 @@ const ServiceProviderPortal: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-gray-700 mb-1">Service Description & Scope</label>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  placeholder="Describe soil parameters tested, chemical sprays applied, or labor availability"
-                  className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
-                />
+                <label htmlFor="srv-prov-desc" className="block font-bold text-gray-700 mb-1">Service Description & Scope</label>
+                <div className="relative">
+                  <textarea
+                    id="srv-prov-desc"
+                    rows={3}
+                    value={description}
+                    onChange={e => setDescription(e.target.value)}
+                    placeholder="Describe soil parameters tested, chemical sprays applied, or labor availability"
+                    className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 pr-11 text-xs font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+                  />
+                  <SpeechMicButton
+                    value={description}
+                    onResult={setDescription}
+                    mode="append"
+                    position="top"
+                    ariaLabel="Speak service description and scope"
+                  />
+                </div>
               </div>
             </form>
 

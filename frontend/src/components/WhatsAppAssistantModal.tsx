@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Send, MessageCircle, CheckCircle2, RefreshCw, Phone, Sparkles, Globe } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, SUPPORTED_LANGUAGES, LanguageCode } from '../context/LanguageContext';
+import SpeechMicButton from './SpeechMicButton';
 
 interface Props {
   onClose: () => void;
@@ -343,10 +344,20 @@ const WhatsAppAssistantModal: React.FC<Props> = ({ onClose }) => {
         >
           <input
             type="text"
+            aria-label="WhatsApp command or message"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder='Type "hlo", "1", "MANDI", "WEATHER", "REQUESTS", or "BOOK ..."'
+            placeholder='Type or speak "MANDI", "WEATHER", "REQUESTS", or "BOOK ..."'
             className="flex-1 bg-slate-800 border border-slate-700 rounded-2xl px-4 py-2.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <SpeechMicButton
+            value={inputText}
+            onResult={setInputText}
+            mode="replace"
+            position="inline"
+            size="md"
+            dark
+            ariaLabel="Speak WhatsApp command or query"
           />
           <button
             type="submit"

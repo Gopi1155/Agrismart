@@ -5,6 +5,7 @@ import { getAuthHeaders } from '../utils/authFetch';
 import { DistrictSupportData } from '../types';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { PhoneCall, MapPin, Clock, UserCheck, Send, CheckCircle2, AlertCircle, ShieldCheck, Mail } from 'lucide-react';
 import { ALL_INDIA_STATES } from '../utils/indiaTerritories';
 
@@ -316,15 +317,24 @@ const ContactUs: React.FC = () => {
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-extrabold text-gray-700 mb-1">Your Full Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={senderName}
-                  onChange={e => setSenderName(e.target.value)}
-                  placeholder="e.g. Ramesh Kumar"
-                  className="w-full bg-agri-bg border border-agri-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-agri-500"
-                />
+                <label htmlFor="contact-name" className="block text-xs font-extrabold text-gray-700 mb-1">Your Full Name *</label>
+                <div className="relative">
+                  <input
+                    id="contact-name"
+                    type="text"
+                    required
+                    value={senderName}
+                    onChange={e => setSenderName(e.target.value)}
+                    placeholder="e.g. Ramesh Kumar"
+                    className="w-full bg-agri-bg border border-agri-200 rounded-xl pl-3 pr-11 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-agri-500"
+                  />
+                  <SpeechMicButton
+                    value={senderName}
+                    onResult={setSenderName}
+                    mode="replace"
+                    ariaLabel="Speak your full name"
+                  />
+                </div>
               </div>
 
               <div>
@@ -357,15 +367,26 @@ const ContactUs: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold text-gray-700 mb-1">Your Message / Requirement *</label>
-              <textarea
-                rows={4}
-                required
-                value={message}
-                onChange={e => setMessage(e.target.value)}
-                placeholder="Describe your requirement, required fertilizers, crop listing, or service needed..."
-                className="w-full bg-agri-bg border border-agri-200 rounded-2xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-agri-500"
-              />
+              <label htmlFor="contact-message" className="block text-xs font-extrabold text-gray-700 mb-1">Your Message / Requirement *</label>
+              <div className="relative">
+                <textarea
+                  id="contact-message"
+                  rows={4}
+                  required
+                  value={message}
+                  onChange={e => setMessage(e.target.value)}
+                  placeholder="Describe your requirement, required fertilizers, crop listing, or service needed..."
+                  className="w-full bg-agri-bg border border-agri-200 rounded-2xl p-3 pr-12 text-xs focus:outline-none focus:ring-2 focus:ring-agri-500"
+                />
+                <SpeechMicButton
+                  value={message}
+                  onResult={setMessage}
+                  mode="append"
+                  position="top"
+                  size="md"
+                  ariaLabel="Speak your message or requirement"
+                />
+              </div>
             </div>
 
             <button

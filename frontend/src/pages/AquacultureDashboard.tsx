@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { 
   getAllStates, 
   getDistrictsForState, 
@@ -538,13 +539,20 @@ const AquacultureDashboard: React.FC = () => {
                       {language === 'te' ? 'వెతకండి (Search)' : 'Search Fish / Carp'}
                     </label>
                     <div className="relative">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" aria-hidden="true" />
                       <input
                         type="text"
+                        aria-label="Search fish or carp"
                         value={districtSearch}
                         onChange={(e) => setDistrictSearch(e.target.value)}
                         placeholder={language === 'te' ? 'రొహు, కట్ల, వనామి...' : 'Rohu, Katla, Vannamei...'}
-                        className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                        className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-11 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                      />
+                      <SpeechMicButton
+                        value={districtSearch}
+                        onResult={setDistrictSearch}
+                        mode="replace"
+                        ariaLabel="Speak fish or carp name to search"
                       />
                     </div>
                   </div>
@@ -1207,26 +1215,47 @@ const AquacultureDashboard: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-300 mb-1">Pond / Farm Location Address *</label>
-                <input
-                  type="text"
-                  required
-                  value={pondLocation}
-                  onChange={e => setPondLocation(e.target.value)}
-                  placeholder="e.g. Pond #4, Main Canal Road, Village / District"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
-                />
+                <label htmlFor="aqua-pond-location" className="block font-bold text-slate-300 mb-1">Pond / Farm Location Address *</label>
+                <div className="relative">
+                  <input
+                    id="aqua-pond-location"
+                    type="text"
+                    required
+                    value={pondLocation}
+                    onChange={e => setPondLocation(e.target.value)}
+                    placeholder="e.g. Pond #4, Main Canal Road, Village / District"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-3 pr-11 py-2 text-white font-semibold"
+                  />
+                  <SpeechMicButton
+                    value={pondLocation}
+                    onResult={setPondLocation}
+                    mode="replace"
+                    dark
+                    ariaLabel="Speak pond or farm location address"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="block font-bold text-slate-300 mb-1">Pond Specifications / Requirements Note</label>
-                <textarea
-                  rows={3}
-                  value={notes}
-                  onChange={e => setNotes(e.target.value)}
-                  placeholder="e.g. 2.5 acre Vannamei pond, 60 days culture, need urgent morning DO test & water sample"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white"
-                />
+                <label htmlFor="aqua-pond-notes" className="block font-bold text-slate-300 mb-1">Pond Specifications / Requirements Note</label>
+                <div className="relative">
+                  <textarea
+                    id="aqua-pond-notes"
+                    rows={3}
+                    value={notes}
+                    onChange={e => setNotes(e.target.value)}
+                    placeholder="e.g. 2.5 acre Vannamei pond, 60 days culture, need urgent morning DO test & water sample"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 pr-11 text-white"
+                  />
+                  <SpeechMicButton
+                    value={notes}
+                    onResult={setNotes}
+                    mode="append"
+                    position="top"
+                    dark
+                    ariaLabel="Speak pond specifications or requirements"
+                  />
+                </div>
               </div>
 
               <div className="flex space-x-3 pt-2">

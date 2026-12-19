@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
 import AgriSmartBanner from '../components/AgriSmartBanner';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { Sparkles, Droplets, Calendar, AlertTriangle } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
@@ -143,15 +144,27 @@ const CropRecommendation: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Previous Harvested Crop *</label>
-              <input
-                type="text"
-                required
-                value={previousCrop}
-                onChange={e => { setPreviousCrop(e.target.value); setValidationError(''); }}
-                placeholder="e.g. Paddy, Cotton, Pulses"
-                className="w-full bg-agri-bg border border-agri-200 rounded-xl px-3 py-2 text-xs"
-              />
+              <label htmlFor="crop-rec-prev-crop" className="block text-xs font-bold text-gray-700 mb-1">Previous Harvested Crop *</label>
+              <div className="relative">
+                <input
+                  id="crop-rec-prev-crop"
+                  type="text"
+                  required
+                  value={previousCrop}
+                  onChange={e => { setPreviousCrop(e.target.value); setValidationError(''); }}
+                  placeholder="e.g. Paddy, Cotton, Pulses"
+                  className="w-full bg-agri-bg border border-agri-200 rounded-xl pl-3 pr-11 py-2 text-xs"
+                />
+                <SpeechMicButton
+                  value={previousCrop}
+                  onResult={(val) => {
+                    setPreviousCrop(val);
+                    setValidationError('');
+                  }}
+                  mode="replace"
+                  ariaLabel="Speak previous harvested crop"
+                />
+              </div>
             </div>
 
             <div>

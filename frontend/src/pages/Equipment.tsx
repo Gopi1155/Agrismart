@@ -6,6 +6,7 @@ import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
 import { useNavigate } from 'react-router-dom';
 import AgriSmartBanner from '../components/AgriSmartBanner';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { Tractor, Calendar, Clock, MapPin, CheckCircle2, ShieldCheck, Search } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
@@ -166,14 +167,21 @@ const EquipmentPage: React.FC = () => {
         </div>
 
         <div className="w-full sm:w-64 relative">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" aria-hidden="true" />
           <input
             type="text"
+            aria-label="Search machinery"
             value={search}
             onChange={e => setSearch(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && fetchEquipment()}
             placeholder="Search machinery..."
-            className="w-full bg-white border border-gray-300 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+            className="w-full bg-white border border-gray-300 rounded-xl pl-9 pr-11 py-2 text-xs font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+          />
+          <SpeechMicButton
+            value={search}
+            onResult={setSearch}
+            mode="replace"
+            ariaLabel="Speak to search machinery"
           />
         </div>
       </div>
@@ -294,13 +302,23 @@ const EquipmentPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Field Requirement & Soil Type</label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={e => setNotes(e.target.value)}
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
-                />
+                <label htmlFor="eq-booking-notes" className="block text-xs font-bold text-gray-700 mb-1">Field Requirement & Soil Type</label>
+                <div className="relative">
+                  <textarea
+                    id="eq-booking-notes"
+                    rows={2}
+                    value={notes}
+                    onChange={e => setNotes(e.target.value)}
+                    className="w-full bg-white border border-gray-300 rounded-xl p-2.5 pr-11 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+                  />
+                  <SpeechMicButton
+                    value={notes}
+                    onResult={setNotes}
+                    mode="append"
+                    position="top"
+                    ariaLabel="Speak field requirement and soil type"
+                  />
+                </div>
               </div>
 
               <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 text-[11px] text-amber-900 space-y-1">

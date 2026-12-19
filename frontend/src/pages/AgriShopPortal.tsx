@@ -6,6 +6,7 @@ import { useLoginPrompt } from '../context/LoginPromptContext';
 import { RequestData } from '../types';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { Store, CheckCircle2, Clock, PackageCheck, Plus, Headphones, Upload } from 'lucide-react';
 
 const AgriShopPortal: React.FC = () => {
@@ -298,15 +299,24 @@ const AgriShopPortal: React.FC = () => {
             {/* Scrollable Form Body (min-h-0 enables flexbox scrolling) */}
             <form noValidate id="add-stock-form" onSubmit={handleAddProduct} className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
               <div>
-                <label className="block font-bold text-gray-700 mb-1">Product Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  placeholder="e.g. Neem Coated Urea (46% N) or DAP"
-                  className="w-full bg-agri-bg border border-agri-200 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-agri-500"
-                />
+                <label htmlFor="shop-prod-name" className="block font-bold text-gray-700 mb-1">Product Name *</label>
+                <div className="relative">
+                  <input
+                    id="shop-prod-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    placeholder="e.g. Neem Coated Urea (46% N) or DAP"
+                    className="w-full bg-agri-bg border border-agri-200 rounded-xl pl-3 pr-11 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-agri-500"
+                  />
+                  <SpeechMicButton
+                    value={name}
+                    onResult={setName}
+                    mode="replace"
+                    ariaLabel="Speak product name"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -486,14 +496,24 @@ const AgriShopPortal: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-gray-700 mb-1">Product Description</label>
-                <textarea
-                  rows={2}
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  placeholder="Describe recommended crop application and dosage details"
-                  className="w-full bg-agri-bg border border-agri-200 rounded-xl px-3 py-2 text-xs font-semibold"
-                />
+                <label htmlFor="shop-prod-desc" className="block font-bold text-gray-700 mb-1">Product Description</label>
+                <div className="relative">
+                  <textarea
+                    id="shop-prod-desc"
+                    rows={2}
+                    value={description}
+                    onChange={e => setDescription(e.target.value)}
+                    placeholder="Describe recommended crop application and dosage details"
+                    className="w-full bg-agri-bg border border-agri-200 rounded-xl px-3 py-2 pr-11 text-xs font-semibold"
+                  />
+                  <SpeechMicButton
+                    value={description}
+                    onResult={setDescription}
+                    mode="append"
+                    position="top"
+                    ariaLabel="Speak product description and dosage"
+                  />
+                </div>
               </div>
             </form>
 

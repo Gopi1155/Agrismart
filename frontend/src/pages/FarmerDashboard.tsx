@@ -7,6 +7,7 @@ import { getAuthHeaders } from '../utils/authFetch';
 import { getAllStates, getDistrictsForState } from '../utils/indiaTerritories';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import DistrictSupportWidget from '../components/DistrictSupportWidget';
+import SpeechMicButton from '../components/SpeechMicButton';
 import {
   TrendingUp,
   TestTube,
@@ -656,15 +657,26 @@ const FarmerDashboard: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Request Requirements / Details *</label>
-                  <textarea
-                    required
-                    rows={3}
-                    value={requestNotes}
-                    onChange={e => setRequestNotes(e.target.value)}
-                    placeholder="Describe your requirement (e.g. Need 10 bags of Urea, or 2 acres Drone Spraying for Chilli crop)"
-                    className="w-full bg-white border border-gray-300 rounded-xl p-3 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
-                  />
+                  <label htmlFor="farmer-quick-req-notes" className="block text-xs font-bold text-gray-700 mb-1">Request Requirements / Details *</label>
+                  <div className="relative">
+                    <textarea
+                      id="farmer-quick-req-notes"
+                      required
+                      rows={3}
+                      value={requestNotes}
+                      onChange={e => setRequestNotes(e.target.value)}
+                      placeholder="Describe your requirement (e.g. Need 10 bags of Urea, or 2 acres Drone Spraying for Chilli crop)"
+                      className="w-full bg-white border border-gray-300 rounded-xl p-3 pr-12 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+                    />
+                    <SpeechMicButton
+                      value={requestNotes}
+                      onResult={setRequestNotes}
+                      mode="append"
+                      position="top"
+                      size="md"
+                      ariaLabel="Speak request requirements and details"
+                    />
+                  </div>
                 </div>
 
                 <div>

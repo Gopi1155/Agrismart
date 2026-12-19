@@ -8,6 +8,7 @@ import { getAuthHeaders } from '../utils/authFetch';
 import { getScannerStrings } from '../utils/scannerTranslations';
 import { Product } from '../types';
 import BackButton from '../components/BackButton';
+import SpeechMicButton from '../components/SpeechMicButton';
 import {
   Camera,
   ScanLine,
@@ -450,7 +451,14 @@ const ProductScanner: React.FC = () => {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={st.queryPlaceholder}
-                  className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl pl-10 pr-4 py-3 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
+                  className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl pl-10 pr-12 py-3 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
+                />
+                <SpeechMicButton
+                  value={query}
+                  onResult={setQuery}
+                  mode="replace"
+                  size="md"
+                  ariaLabel="Speak product or fertilizer name"
                 />
               </div>
             </div>

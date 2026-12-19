@@ -6,6 +6,7 @@ import { useLoginPrompt } from '../context/LoginPromptContext';
 import { RequestData } from '../types';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { Tractor, CheckCircle2, Plus, Wrench, Shield, Phone, AlertCircle, Headphones } from 'lucide-react';
 
 const EquipmentProviderPortal: React.FC = () => {
@@ -268,15 +269,24 @@ const EquipmentProviderPortal: React.FC = () => {
             {/* Scrollable Form Body */}
             <form noValidate id="add-equipment-form" onSubmit={handleAddEquipment} className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-4 text-xs scrollbar-thin">
               <div>
-                <label className="block font-bold text-gray-700 mb-1">Equipment Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  placeholder="e.g. Mahindra 575 DI 45 HP Tractor"
-                  className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
-                />
+                <label htmlFor="eq-prov-name" className="block font-bold text-gray-700 mb-1">Equipment Name *</label>
+                <div className="relative">
+                  <input
+                    id="eq-prov-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    placeholder="e.g. Mahindra 575 DI 45 HP Tractor"
+                    className="w-full bg-white border border-gray-300 rounded-xl pl-3 pr-11 py-2 text-sm font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+                  />
+                  <SpeechMicButton
+                    value={name}
+                    onResult={setName}
+                    mode="replace"
+                    ariaLabel="Speak equipment name"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -320,14 +330,24 @@ const EquipmentProviderPortal: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-gray-700 mb-1">Specifications / Notes</label>
-                <textarea
-                  rows={2}
-                  value={specifications}
-                  onChange={e => setSpecifications(e.target.value)}
-                  placeholder="e.g. Includes experienced driver and fuel"
-                  className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
-                />
+                <label htmlFor="eq-prov-specs" className="block font-bold text-gray-700 mb-1">Specifications / Notes</label>
+                <div className="relative">
+                  <textarea
+                    id="eq-prov-specs"
+                    rows={2}
+                    value={specifications}
+                    onChange={e => setSpecifications(e.target.value)}
+                    placeholder="e.g. Includes experienced driver and fuel"
+                    className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 pr-11 text-xs font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+                  />
+                  <SpeechMicButton
+                    value={specifications}
+                    onResult={setSpecifications}
+                    mode="append"
+                    position="top"
+                    ariaLabel="Speak equipment specifications or notes"
+                  />
+                </div>
               </div>
             </form>
 

@@ -7,6 +7,7 @@ import AgriSmartBanner from '../components/AgriSmartBanner';
 import { CheckCircle2, AlertCircle, Upload, Camera, X } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
+import SpeechMicButton from '../components/SpeechMicButton';
 
 const MAX_CROP_PHOTOS = 3;
 
@@ -209,15 +210,24 @@ const SellCrop: React.FC = () => {
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Crop / Commodity Name *</label>
-              <input
-                type="text"
-                required
-                value={cropName}
-                onChange={e => setCropName(e.target.value)}
-                placeholder="e.g. Paddy, Red Chilli, Cotton, Maize"
-                className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
-              />
+              <label htmlFor="sell-crop-name" className="block text-xs font-bold text-gray-700 mb-1">Crop / Commodity Name *</label>
+              <div className="relative">
+                <input
+                  id="sell-crop-name"
+                  type="text"
+                  required
+                  value={cropName}
+                  onChange={e => setCropName(e.target.value)}
+                  placeholder="e.g. Paddy, Red Chilli, Cotton, Maize"
+                  className="w-full bg-white border border-gray-300 rounded-xl pl-3 pr-11 py-2 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+                />
+                <SpeechMicButton
+                  value={cropName}
+                  onResult={setCropName}
+                  mode="replace"
+                  ariaLabel="Speak crop or commodity name"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -308,14 +318,24 @@ const SellCrop: React.FC = () => {
 
           <div>
             <label htmlFor="sell-notes" className="block text-xs font-bold text-gray-700 mb-1">Notes & Quality Specs *</label>
-            <textarea
-              id="sell-notes"
-              rows={3}
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              placeholder="Moisture level, packaging condition, or specific buyer requirements..."
-              className="w-full bg-white border border-gray-300 rounded-xl p-3 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
-            />
+            <div className="relative">
+              <textarea
+                id="sell-notes"
+                rows={3}
+                value={notes}
+                onChange={e => setNotes(e.target.value)}
+                placeholder="Moisture level, packaging condition, or specific buyer requirements..."
+                className="w-full bg-white border border-gray-300 rounded-xl p-3 pr-12 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+              />
+              <SpeechMicButton
+                value={notes}
+                onResult={setNotes}
+                mode="append"
+                position="top"
+                size="md"
+                ariaLabel="Speak crop notes and quality specifications"
+              />
+            </div>
           </div>
 
           {/* Crop / Produce Picture Upload for Admin Verification & Buyer Outreach */}

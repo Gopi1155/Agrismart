@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { ShoppingBag, CheckCircle2, ShieldCheck } from 'lucide-react';
 
 const ConsumerMarket: React.FC = () => {
@@ -224,8 +225,24 @@ const ConsumerMarket: React.FC = () => {
           </div>
 
           <div>
-            <label className="block font-bold text-gray-700 mb-1">{t('delivery_address')} *</label>
-            <input type="text" required value={address} onChange={e => setAddress(e.target.value)} placeholder="Full street address and landmark" className="w-full bg-agri-bg border border-agri-200 rounded-xl p-2.5" />
+            <label htmlFor="consumer-delivery-address" className="block font-bold text-gray-700 mb-1">{t('delivery_address')} *</label>
+            <div className="relative">
+              <input
+                id="consumer-delivery-address"
+                type="text"
+                required
+                value={address}
+                onChange={e => setAddress(e.target.value)}
+                placeholder="Full street address and landmark"
+                className="w-full bg-agri-bg border border-agri-200 rounded-xl p-2.5 pr-11"
+              />
+              <SpeechMicButton
+                value={address}
+                onResult={setAddress}
+                mode="append"
+                ariaLabel="Speak delivery address"
+              />
+            </div>
           </div>
 
           <button type="submit" disabled={loading} className="w-full bg-agri-700 hover:bg-agri-800 text-white font-extrabold py-3.5 rounded-xl shadow transition">

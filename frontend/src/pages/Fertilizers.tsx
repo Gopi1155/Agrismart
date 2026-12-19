@@ -7,6 +7,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
 import AgriSmartBanner from '../components/AgriSmartBanner';
+import SpeechMicButton from '../components/SpeechMicButton';
 import { Search, ShoppingCart, Check, TestTube, Filter, ShieldCheck, ScanLine } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
@@ -106,14 +107,21 @@ const Fertilizers: React.FC = () => {
         </div>
 
         <div className="w-full sm:w-64 relative">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" aria-hidden="true" />
           <input
             type="text"
+            aria-label="Search products"
             value={search}
             onChange={e => setSearch(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && fetchProducts()}
             placeholder="Search products..."
-            className="w-full bg-white border border-gray-300 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+            className="w-full bg-white border border-gray-300 rounded-xl pl-9 pr-11 py-2 text-xs font-semibold text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
+          />
+          <SpeechMicButton
+            value={search}
+            onResult={setSearch}
+            mode="replace"
+            ariaLabel="Speak to search fertilizer products"
           />
         </div>
       </div>
