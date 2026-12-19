@@ -11,11 +11,11 @@ async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg') {
   if (!apiKey) return null;
 
   const candidateModels = [
-    'gemini-2.5-flash',
-    'gemini-flash-latest',
     'gemini-flash-lite-latest',
-    'gemini-2.5-pro',
-    'gemini-2.5-flash-lite'
+    'gemini-2.5-flash-lite',
+    'gemini-flash-latest',
+    'gemini-2.5-flash',
+    'gemini-2.5-pro'
   ];
 
   const parts = [];
