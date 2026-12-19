@@ -292,61 +292,63 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
             <div className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-slate-950/15 to-slate-950/40"></div>
           </div>
 
-          <div className="w-full max-w-4xl mx-auto flex-1 flex flex-col justify-between py-2 sm:py-4 relative z-10">
+          <div className="w-full max-w-6xl mx-auto flex-1 flex flex-col justify-between py-3 sm:py-6 relative z-10">
             
             {/* Top Bar with Back Arrow & Header */}
             <div>
-              <div className="flex items-center space-x-3 mb-4">
+              <div className="flex items-center space-x-3.5 mb-5 sm:mb-6">
                 <button
+                  type="button"
                   onClick={() => setStep('splash')}
-                  className="w-9 h-9 rounded-full bg-white/90 backdrop-blur-md border border-white/50 shadow-sm flex items-center justify-center text-[#101828] hover:bg-white transition cursor-pointer"
+                  aria-label={t('back')}
+                  className="w-11 h-11 rounded-full bg-white/90 backdrop-blur-md border border-white/50 shadow-sm flex items-center justify-center text-[#101828] hover:bg-white transition cursor-pointer shrink-0"
                   title={t('back')}
                 >
-                  <ArrowLeft className="w-4 h-4 stroke-[1.75]" />
+                  <ArrowLeft className="w-5 h-5 stroke-[2]" aria-hidden="true" />
                 </button>
                 <div>
-                  <h1 className="text-lg sm:text-xl font-bold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
                     {t('select_language')}
                   </h1>
-                  <p className="text-xs text-slate-100/90 font-normal drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]">
+                  <p className="text-xs sm:text-sm text-slate-100/90 font-normal drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]">
                     {t('select_language_subtitle')}
                   </p>
                 </div>
               </div>
 
-              {/* Full-Page Language Cards Grid (All 13 languages visible cleanly without inner scroll clipping) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {/* Full-Page Language Cards Grid (All 13 languages visible cleanly with larger tap cards) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                 {SUPPORTED_LANGUAGES.map((lang) => {
                   const isSelected = tempSelectedLang === lang.code;
                   return (
                     <div
                       key={lang.code}
                       onClick={() => handleSelectLanguage(lang.code)}
-                      className={`p-3 rounded-2xl border transition-all duration-200 flex items-center justify-between cursor-pointer backdrop-blur-md ${
+                      className={`p-4 sm:p-5 rounded-3xl border transition-all duration-200 flex items-center justify-between cursor-pointer backdrop-blur-md min-h-[78px] ${
                         isSelected
-                          ? 'bg-white/95 border-[#16A34A] ring-1 ring-[#16A34A]/30 shadow-lg'
+                          ? 'bg-white/95 border-[#16A34A] ring-2 ring-[#16A34A]/35 shadow-xl'
                           : 'bg-white/85 border-white/50 hover:bg-white/95 hover:border-white shadow-sm'
                       }`}
                     >
-                      <div className="flex items-center space-x-3 min-w-0">
-                        <span className="text-xl shrink-0">{lang.flag}</span>
+                      <div className="flex items-center space-x-3.5 min-w-0">
+                        <span className="text-2xl sm:text-3xl shrink-0">{lang.flag}</span>
                         <div className="min-w-0">
-                          <div className={`font-bold text-sm truncate ${isSelected ? 'text-[#16A34A]' : 'text-[#101828]'}`}>
+                          <div className={`font-extrabold text-base sm:text-lg truncate ${isSelected ? 'text-[#16A34A]' : 'text-[#101828]'}`}>
                             {lang.nativeName}
                           </div>
-                          <div className="text-[11px] text-[#64748B] font-normal truncate">
-                            {lang.name} <span className="text-[10px] text-[#94A3B8]">• {lang.region}</span>
+                          <div className="text-xs text-[#64748B] font-medium truncate">
+                            {lang.name} <span className="text-[11px] text-[#94A3B8]">• {lang.region}</span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Circular Radio Indicator (Thin Crisp Ring) */}
-                      <div className={`w-5 h-5 rounded-full flex items-center justify-center transition-all shrink-0 ml-2 ${
+                      {/* Circular Radio Indicator */}
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center transition-all shrink-0 ml-2.5 ${
                         isSelected
                           ? 'border border-[#16A34A] bg-[#16A34A] text-white shadow-sm'
                           : 'border border-[#CBD5E1] bg-white'
                       }`}>
-                        {isSelected && <div className="w-2 h-2 rounded-full bg-white"></div>}
+                        {isSelected && <div className="w-2.5 h-2.5 rounded-full bg-white"></div>}
                       </div>
                     </div>
                   );
@@ -355,16 +357,17 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
             </div>
 
             {/* Bottom Section with Continue Green Pill Button */}
-            <div className="pt-5 pb-2 max-w-md w-full mx-auto">
+            <div className="pt-6 pb-2 max-w-lg w-full mx-auto">
               <button
+                type="button"
                 onClick={handleContinueToRoles}
-                className="w-full btn-primary !py-3 !text-sm font-semibold shadow-lg cursor-pointer"
+                className="w-full btn-primary !py-4 !text-base font-bold shadow-xl cursor-pointer"
               >
                 <span>{t('continue_btn')}</span>
-                <ArrowRight className="w-4 h-4 stroke-[2]" />
+                <ArrowRight className="w-5 h-5 stroke-[2]" aria-hidden="true" />
               </button>
 
-              <p className="text-[11px] text-center text-slate-100 font-normal mt-2.5 drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
+              <p className="text-xs text-center text-slate-100 font-normal mt-3 drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
                 {t('current_selection')}: <strong className="font-semibold text-white">{SUPPORTED_LANGUAGES.find(l => l.code === tempSelectedLang)?.nativeName} ({SUPPORTED_LANGUAGES.find(l => l.code === tempSelectedLang)?.name})</strong>
               </p>
             </div>
@@ -393,30 +396,32 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
             <div className="absolute inset-0 bg-gradient-to-b from-slate-950/25 via-transparent to-slate-950/35"></div>
           </div>
 
-          <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col justify-between py-2 sm:py-4 relative z-10">
+          <div className="w-full max-w-7xl mx-auto flex-1 flex flex-col justify-between py-3 sm:py-6 relative z-10">
             
             {/* Top Bar with Back Arrow & Header */}
             <div>
-              <div className="flex items-center space-x-3 mb-4">
+              <div className="flex items-center space-x-3.5 mb-5 sm:mb-6">
                 <button
+                  type="button"
                   onClick={() => setStep('language')}
-                  className="w-9 h-9 rounded-full bg-white/90 backdrop-blur-md border border-white/50 shadow-sm flex items-center justify-center text-[#101828] hover:bg-white transition cursor-pointer"
+                  aria-label={t('back')}
+                  className="w-11 h-11 rounded-full bg-white/90 backdrop-blur-md border border-white/50 shadow-sm flex items-center justify-center text-[#101828] hover:bg-white transition cursor-pointer shrink-0"
                   title={t('back')}
                 >
-                  <ArrowLeft className="w-4 h-4 stroke-[1.75]" />
+                  <ArrowLeft className="w-5 h-5 stroke-[2]" aria-hidden="true" />
                 </button>
                 <div>
-                  <h1 className="text-lg sm:text-xl font-bold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
                     {t('choose_your_role')}
                   </h1>
-                  <p className="text-xs text-slate-100/90 font-normal drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]">
+                  <p className="text-xs sm:text-sm text-slate-100/90 font-normal drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]">
                     {t('select_role_desc')}
                   </p>
                 </div>
               </div>
 
-              {/* Full-Page Roles Grid (Slimmer cards, lighter overlay, thin borders) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* Larger Full-Page Roles Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                 {ROLES.map((item) => {
                   const isSelected = selectedRole === item.role;
                   return (
@@ -429,10 +434,10 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
                           setSelectedRole(item.role);
                         }
                       }}
-                      className={`group p-3.5 rounded-2xl border bg-slate-900 transition-all duration-200 cursor-pointer flex flex-col justify-between relative overflow-hidden min-h-[146px] ${
+                      className={`group p-5 sm:p-6 rounded-3xl border bg-slate-900 transition-all duration-200 cursor-pointer flex flex-col justify-between relative overflow-hidden min-h-[205px] sm:min-h-[230px] ${
                         isSelected
-                          ? 'border-[#22C55E]/90 ring-1 ring-[#22C55E]/40 shadow-xl -translate-y-0.5'
-                          : 'border-white/25 hover:border-white/65 shadow-md'
+                          ? 'border-[#22C55E]/90 ring-2 ring-[#22C55E]/50 shadow-2xl -translate-y-0.5'
+                          : 'border-white/25 hover:border-white/70 shadow-lg'
                       }`}
                     >
                       {/* Dedicated Role Background Photo (Softened Weight) */}
@@ -445,35 +450,35 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
                       <div
                         className={`absolute inset-0 transition-opacity duration-200 pointer-events-none ${
                           isSelected
-                            ? 'bg-gradient-to-t from-emerald-950/55 via-slate-950/15 to-transparent'
-                            : 'bg-gradient-to-t from-slate-950/55 via-slate-950/15 to-transparent group-hover:from-slate-950/45'
+                            ? 'bg-gradient-to-t from-emerald-950/65 via-slate-950/20 to-transparent'
+                            : 'bg-gradient-to-t from-slate-950/65 via-slate-950/20 to-transparent group-hover:from-slate-950/50'
                         }`}
                       ></div>
 
-                      <div className="flex items-start justify-between mb-2 relative z-10">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-sm border border-white/40 backdrop-blur-sm ${item.iconBg}`}>
-                          {item.icon}
+                      <div className="flex items-start justify-between mb-3 relative z-10">
+                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-md border border-white/40 backdrop-blur-sm ${item.iconBg}`}>
+                          {React.cloneElement(item.icon as React.ReactElement, { className: 'w-6 h-6' })}
                         </div>
 
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[9px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-slate-950/45 backdrop-blur-sm text-white/95 border border-white/20">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full bg-slate-950/55 backdrop-blur-sm text-white/95 border border-white/25">
                             {t(item.nativeTitleKey)}
                           </span>
-                          <div className={`w-[18px] h-[18px] rounded-full flex items-center justify-center transition-all ${
+                          <div className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
                             isSelected
                               ? 'bg-[#22C55E] text-white shadow-sm'
-                              : 'border border-white/70 bg-slate-950/20'
+                              : 'border border-white/75 bg-slate-950/25'
                           }`}>
-                            {isSelected && <Check className="w-2.5 h-2.5 stroke-[2.5]" />}
+                            {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />}
                           </div>
                         </div>
                       </div>
 
-                      <div className="space-y-0.5 relative z-10">
-                        <h3 className={`font-bold text-sm drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] ${isSelected ? 'text-emerald-300' : 'text-white'}`}>
+                      <div className="space-y-1 relative z-10">
+                        <h3 className={`font-extrabold text-lg sm:text-xl drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] ${isSelected ? 'text-emerald-300' : 'text-white'}`}>
                           {t(item.nativeTitleKey)}
                         </h3>
-                        <p className="text-[11px] text-slate-100/95 leading-snug line-clamp-2 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
+                        <p className="text-xs sm:text-sm text-slate-100/95 leading-snug line-clamp-2 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
                           {t(item.descKey) || t(item.nativeTitleKey + '_desc') || item.tagline}
                         </p>
                       </div>
@@ -483,18 +488,18 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
               </div>
             </div>
 
-            {/* Bottom Section: Slimmer Continue Button to Auth Choice Page */}
-            <div className="pt-5 pb-2 space-y-2 max-w-md w-full mx-auto">
+            {/* Bottom Section: Continue Button to Auth Choice Page */}
+            <div className="pt-6 pb-2 space-y-2.5 max-w-lg w-full mx-auto">
               <button
                 type="button"
                 onClick={handleContinueToAuth}
-                className="w-full btn-primary !py-3 !text-sm font-semibold shadow-lg flex items-center justify-center gap-2 cursor-pointer hover:brightness-105 active:scale-[0.98] transition-all"
+                className="w-full btn-primary !py-4 !text-base font-bold shadow-xl flex items-center justify-center gap-2 cursor-pointer hover:brightness-105 active:scale-[0.98] transition-all"
               >
                 <span>{t('continue_as')} {t(selectedRoleItem.nativeTitleKey)}</span>
-                <ArrowRight className="w-4 h-4 stroke-[2]" />
+                <ArrowRight className="w-5 h-5 stroke-[2]" aria-hidden="true" />
               </button>
 
-              <p className="text-[11px] text-center text-slate-100 font-normal drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
+              <p className="text-xs text-center text-slate-100 font-normal drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
                 {t('active_language')}: <strong className="font-semibold text-white">{SUPPORTED_LANGUAGES.find(l => l.code === tempSelectedLang)?.nativeName}</strong> • {t('tap_back_to_change')}
               </p>
             </div>
