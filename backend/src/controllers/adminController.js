@@ -23,12 +23,25 @@ const withDbTimeout = (promise, ms = 5000) => {
 // @route   GET /api/admin/stats
 // @access  Private (ADMIN)
 // Helper to determine effective district filter for admin queries
+const cleanDistrictValue = (val) =>
+  String(val || '')
+    .replace(/\s*\(Global\)\s*/gi, '')
+    .replace(/\s+District$/i, '')
+    .trim();
+
+const buildDistrictRegex = (districtName) => {
+  const clean = cleanDistrictValue(districtName);
+  if (!clean) return null;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${escaped}(\\s+District)?$`, 'i');
+};
+
 const getEffectiveDistrict = (req) => {
   if (!req.user) return '';
   if (req.user.role === 'SUPER_ADMIN') {
-    return req.query.district || '';
+    return cleanDistrictValue(req.query.district || '');
   }
-  return req.user.managedDistrict || req.user.district || '';
+  return cleanDistrictValue(req.user.managedDistrict || req.user.district || '');
 };
 
 // @desc    Get Admin Dashboard Stats
@@ -155,7 +168,10 @@ exports.getUsers = async (req, res) => {
         let filter = {};
         if (role) filter.role = role;
         if (verificationStatus) filter.verificationStatus = verificationStatus;
-        if (targetDistrict) filter.district = new RegExp(`^${targetDistrict}$`, 'i');
+        if (targetDistrict) {
+          const distRegex = buildDistrictRegex(targetDistrict);
+          if (distRegex) filter.district = distRegex;
+        }
         if (search) {
           filter.$or = [
             { name: new RegExp(search, 'i') },

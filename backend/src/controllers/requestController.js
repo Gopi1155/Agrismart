@@ -273,13 +273,19 @@ exports.getRequests = async (req, res) => {
     let dbRequests = [];
 
     // Determine target district for admin isolation (Strict territory routing)
+    const cleanDistrictParam = (val) =>
+      String(val || '')
+        .replace(/\s*\(Global\)\s*/gi, '')
+        .replace(/\s+District$/i, '')
+        .trim();
+
     let targetDistrict = '';
     if (req.user?.role === 'SUPER_ADMIN') {
       // Super Admin sees ALL districts by default, or filters by specific district if requested
-      targetDistrict = district || '';
+      targetDistrict = cleanDistrictParam(district);
     } else if (req.user?.role === 'ADMIN') {
       // District Admin is strictly locked to their appointed district territory ONLY
-      targetDistrict = req.user?.managedDistrict || req.user?.district || '';
+      targetDistrict = cleanDistrictParam(req.user?.managedDistrict || req.user?.district || '');
     }
 
     if (mongoose.connection.readyState === 1) {
@@ -287,10 +293,12 @@ exports.getRequests = async (req, res) => {
         let filter = {};
         if (req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN') {
           if (targetDistrict) {
+            const escapedDist = targetDistrict.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const distRegex = new RegExp(`^${escapedDist}(\\s+District)?$`, 'i');
             filter.$or = [
-              { 'location.district': new RegExp(`^${targetDistrict}$`, 'i') },
-              { district: new RegExp(`^${targetDistrict}$`, 'i') },
-              { farmerDistrict: new RegExp(`^${targetDistrict}$`, 'i') }
+              { 'location.district': distRegex },
+              { district: distRegex },
+              { farmerDistrict: distRegex }
             ];
           }
         } else if (req.user.role === 'FARMER' || req.user.role === 'CONSUMER') {
@@ -316,7 +324,7 @@ exports.getRequests = async (req, res) => {
           }
         }
 
-        dbRequests = await withDbTimeout(Request.find(filter).sort({ createdAt: -1 }), 500) || [];
+        dbRequests = await withDbTimeout(Request.find(filter).sort({ createdAt: -1 }).lean(), 5000) || [];
       } catch (e) {
         dbRequests = [];
       }

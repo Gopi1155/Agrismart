@@ -33,6 +33,7 @@ const RequestConsole: React.FC = () => {
   const [deliveryName, setDeliveryName] = useState('');
   const [note, setNote] = useState('');
   const [updating, setUpdating] = useState(false);
+  const [fetchError, setFetchError] = useState('');
   const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string; filename: string } | null>(null);
 
   useEffect(() => {
@@ -121,10 +122,24 @@ const RequestConsole: React.FC = () => {
       const text = await res.text();
       let data: any = {};
       try { data = text ? JSON.parse(text) : {}; } catch (e) {}
-      if (data.success && Array.isArray(data.data)) {
-        setRequests(data.data);
+      if (res.ok && data.success && Array.isArray(data.data)) {
+        setFetchError('');
+        const rawList = data.data;
+        const filteredByState = stateFilter
+          ? rawList.filter((r: any) =>
+              String(r?.location?.state || '').toLowerCase() === stateFilter.toLowerCase()
+            )
+          : rawList;
+        setRequests(filteredByState);
+      } else if (!res.ok) {
+        setFetchError(
+          res.status === 401 || res.status === 403
+            ? 'Admin session expired or unauthorized. Please sign out and log in again to load all requests.'
+            : data?.message || `Unable to fetch requests (HTTP ${res.status}).`
+        );
       }
-    } catch (e) {
+    } catch (e: any) {
+      setFetchError(e?.message || 'Network error while fetching requests from backend.');
       console.error(e);
     }
   };
@@ -491,6 +506,12 @@ const RequestConsole: React.FC = () => {
       </div>
 
       {/* Requests Table */}
+      {fetchError && (
+        <div role="alert" className="bg-rose-950/80 border border-rose-500/60 text-rose-200 p-4 rounded-2xl text-xs font-bold flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true" />
+          <span>{fetchError}</span>
+        </div>
+      )}
       {loading ? (
         <div className="bg-slate-800 p-12 rounded-3xl border border-slate-700 text-center text-amber-400 font-bold text-sm animate-pulse">
           Loading live AgriSmart requests...
@@ -527,8 +548,8 @@ const RequestConsole: React.FC = () => {
                     <MapPin className="w-3 h-3 text-purple-400" />
                     <span>📍 {req.location?.district || 'Guntur'} Admin Desk</span>
                   </span>
-                  <span className={`text-xs font-black uppercase px-3.5 py-1 rounded-full border ${getStatusColor(req.status)}`}>
-                    {req.status.replace(/_/g, ' ')}
+                  <span className={`text-xs font-black uppercase px-3.5 py-1 rounded-full border ${getStatusColor(req.status || 'REQUESTED')}`}>
+                    {(req.status || 'REQUESTED').replace(/_/g, ' ')}
                   </span>
                 </div>
               </div>
@@ -558,22 +579,26 @@ const RequestConsole: React.FC = () => {
                 )}
 
                 {/* Crop Details */}
-                {req.cropDetails && req.cropDetails.cropName && (
+                {(req.requestType?.includes('CROP') || req.requestType?.includes('SELL') || req.cropDetails?.cropName) && (
                   <div className="text-slate-200 space-y-1 pl-6 border-l-2 border-emerald-500/50">
                     <p className="font-black text-white text-sm">
-                      🌾 Crop Harvest Sale: {req.cropDetails.cropName} ({req.cropDetails.quantity || 'Bulk'} {req.cropDetails.unit || 'Quintal'})
+                      🌾 Crop Harvest Sale: {req.cropDetails?.cropName || req.items?.[0]?.title || 'Farm Produce'} ({req.cropDetails?.quantity || req.items?.[0]?.quantity || 'Bulk'} {req.cropDetails?.unit || 'Quintal'})
                     </p>
                     <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-slate-400">
-                      {req.cropDetails.grade && <span>Quality Grade: <strong className="text-slate-200">{req.cropDetails.grade}</strong></span>}
-                      {req.cropDetails.expectedPrice && (
-                        <span>Expected Price: <strong className="text-emerald-300">₹{req.cropDetails.expectedPrice}/{req.cropDetails.unit || 'Quintal'}</strong></span>
+                      {req.cropDetails?.grade && <span>Quality Grade: <strong className="text-slate-200">{req.cropDetails.grade}</strong></span>}
+                      {req.cropDetails?.expectedPrice && (
+                        <span>Expected Price: <strong className="text-emerald-300">₹{req.cropDetails.expectedPrice}/{req.cropDetails?.unit || 'Quintal'}</strong></span>
                       )}
-                      {req.cropDetails.harvestDate && (
+                      {req.cropDetails?.harvestDate && (
                         <span>Available: <strong className="text-slate-200">{new Date(req.cropDetails.harvestDate).toLocaleDateString()}</strong></span>
                       )}
                     </div>
-                    {req.cropDetails.notes && <p className="text-slate-300">{req.cropDetails.notes}</p>}
-                    {renderCropPhotos(req)}
+                    {req.cropDetails?.notes && <p className="text-slate-300">{req.cropDetails.notes}</p>}
+                    {renderCropPhotos(req) || (
+                      <p className="text-[11px] text-amber-300/90 font-semibold pt-1">
+                        📷 No produce photo attached (older listing submitted before photo upload — click Manage &amp; Match Provider to contact Consumers &amp; Farmer).
+                      </p>
+                    )}
                   </div>
                 )}
 

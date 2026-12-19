@@ -463,7 +463,7 @@ const UserManagement: React.FC = () => {
                   <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                     <span className="text-lg font-black text-white">{u.name}</span>
                     <span className="text-xs font-extrabold uppercase bg-slate-700 text-amber-400 px-2.5 py-0.5 rounded-lg border border-slate-600">
-                      {u.role.replace('_', ' ')}
+                      {(u.role || 'USER').replace(/_/g, ' ')}
                     </span>
                     
                     {u.role === 'SUPER_ADMIN' && (
@@ -920,7 +920,7 @@ const UserManagement: React.FC = () => {
                 <h3 className="text-xl font-black text-white flex items-center gap-2">
                   <span>{docViewerUser.name}</span>
                   <span className="text-xs font-bold uppercase bg-slate-800 text-amber-400 px-2 py-0.5 rounded border border-slate-700">
-                    {docViewerUser.role.replace('_', ' ')}
+                    {(docViewerUser.role || 'USER').replace(/_/g, ' ')}
                   </span>
                 </h3>
                 <p className="text-xs text-slate-400">Attached File: <strong className="text-amber-300 font-mono underline">{docViewerUser.verificationDoc}</strong></p>

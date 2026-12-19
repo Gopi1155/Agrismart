@@ -5,7 +5,9 @@ let isMemoryDb = false;
 
 // Disable Mongoose query buffering globally BEFORE any models or queries load
 mongoose.set('bufferCommands', false);
-mongoose.set('bufferTimeoutMS', 500);
+mongoose.set('bufferTimeoutMS', 2000);
+
+let reconnectTimer = null;
 
 
 // Pre-seeded default dev accounts for offline / memory fallback mode
@@ -66,10 +68,14 @@ const connectDB = async (overrideUri = null) => {
       await mongoose.disconnect();
     }
     const conn = await mongoose.connect(targetUri, {
-      serverSelectionTimeoutMS: 3000
+      serverSelectionTimeoutMS: 10000
     });
     currentConnectedUri = targetUri;
     isMemoryDb = false;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
     console.log(`✅ Realtime MongoDB Connected: ${conn.connection.host}`);
     return conn;
   } catch (error) {
@@ -77,6 +83,14 @@ const connectDB = async (overrideUri = null) => {
     console.warn('ℹ️ Disabling Mongoose query buffering to prevent timeouts. Active memory store fallback enabled.');
     mongoose.set('bufferCommands', false);
     isMemoryDb = true;
+    if (!reconnectTimer) {
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (mongoose.connection.readyState !== 1) {
+          connectDB(overrideUri);
+        }
+      }, 15000);
+    }
   }
 };
 
