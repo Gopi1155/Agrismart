@@ -5,9 +5,13 @@ const {
   normalizePhone10,
   toE164,
   getConfiguredProvider,
+  getMetaDiagnostics,
+  formatMetaErrorHint,
+  recordWhatsAppLog,
   getRoleConfig,
   resolveFreshUser,
   buildRoleWelcomeMessage,
+  sendWhatsAppMessage,
   sendWelcomeWhatsApp,
   handleIncomingWhatsAppCommand,
   sendDailyMandiBroadcasts,
@@ -56,14 +60,49 @@ exports.receiveWebhook = async (req, res) => {
     const msg = change?.messages?.[0];
     const statusUpdate = change?.statuses?.[0];
 
-    if (statusUpdate && statusUpdate.status === 'failed') {
+    if (statusUpdate) {
+      const wamid = statusUpdate.id;
       const errInfo = statusUpdate.errors?.[0];
-      console.warn(
-        '⚠️ Meta WhatsApp async delivery failure:',
-        statusUpdate.recipient_id,
-        errInfo?.code,
-        errInfo?.title || errInfo?.message
-      );
+      const errCode = errInfo?.code || null;
+      const errMsg = errInfo?.title || errInfo?.message || errInfo?.error_data?.details || '';
+      const mappedHint = typeof formatMetaErrorHint === 'function' ? formatMetaErrorHint(errCode, errMsg) : errMsg;
+
+      const existingLog = Array.isArray(memoryStore.whatsappLogs)
+        ? memoryStore.whatsappLogs.find((l) => l.providerMessageId && l.providerMessageId === wamid)
+        : null;
+
+      if (existingLog) {
+        existingLog.webhookStatus = statusUpdate.status;
+        if (statusUpdate.status === 'failed') {
+          existingLog.status = 'DELIVERY_FAILED';
+          existingLog.errorCode = errCode;
+          existingLog.errorDetail = mappedHint;
+        } else if (statusUpdate.status === 'delivered' || statusUpdate.status === 'read') {
+          existingLog.status = `META_${String(statusUpdate.status).toUpperCase()}`;
+        }
+      } else if (statusUpdate.status === 'failed') {
+        recordWhatsAppLog({
+          direction: 'OUTBOUND',
+          provider: 'meta',
+          status: 'DELIVERY_FAILED',
+          eventType: 'WEBHOOK_DELIVERY_STATUS',
+          phone10: String(statusUpdate.recipient_id || '').slice(-10),
+          to: statusUpdate.recipient_id ? `+${String(statusUpdate.recipient_id).replace(/^\+/, '')}` : '',
+          message: `Meta delivery failed for message ${wamid || ''}`.trim(),
+          providerMessageId: wamid || null,
+          errorCode: errCode,
+          errorDetail: mappedHint
+        });
+      }
+
+      if (statusUpdate.status === 'failed') {
+        console.warn(
+          '⚠️ Meta WhatsApp async delivery failure:',
+          statusUpdate.recipient_id,
+          errCode,
+          mappedHint
+        );
+      }
     }
 
     if (msg && msg.from) {
@@ -76,7 +115,8 @@ exports.receiveWebhook = async (req, res) => {
 
       await handleIncomingWhatsAppCommand({
         fromPhone: msg.from,
-        text: textBody
+        text: textBody,
+        isWebhookInbound: true
       });
     }
 
@@ -259,17 +299,20 @@ exports.updateWhatsAppPreferences = async (req, res) => {
 };
 
 /**
- * Trigger Daily Mandi Prices WhatsApp Broadcast to subscribed Farmers & Aquaculture users
- * POST /api/whatsapp/send-daily-mandi
+ * Inspect live Meta WhatsApp Cloud API phone number, token health & recent failures
+ * GET /api/whatsapp/diagnostics
  */
-exports.triggerDailyMandiBroadcast = async (req, res) => {
+exports.getWhatsAppDiagnostics = async (req, res) => {
   try {
-    const force = Boolean(req.body?.force);
-    const summary = await sendDailyMandiBroadcasts({ force });
+    const diagnostics = await getMetaDiagnostics();
+    const recentFailures = (memoryStore.whatsappLogs || [])
+      .filter((l) => l.status === 'FAILED_META' || l.status === 'DELIVERY_FAILED' || l.status === 'FAILED_TWILIO')
+      .slice(0, 10);
+
     return res.json({
       success: true,
-      message: `Daily Mandi broadcast processed (${summary.sentCount}/${summary.subscriberCount} sent).`,
-      ...summary
+      ...diagnostics,
+      recentFailures
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -277,18 +320,52 @@ exports.triggerDailyMandiBroadcast = async (req, res) => {
 };
 
 /**
- * Trigger Daily Role-Based Updates & Missed-Login Reminders across all roles
- * POST /api/whatsapp/send-daily-role-updates
+ * Send a live WhatsApp test message (hello_world template or role welcome) to verify real phone delivery
+ * POST /api/whatsapp/send-test
  */
-exports.triggerDailyRoleUpdates = async (req, res) => {
+exports.sendRealWhatsAppTest = async (req, res) => {
   try {
-    const force = Boolean(req.body?.force);
-    const summary = await sendDailyRoleUpdatesAndReminders({ force });
-    return res.json({
-      success: true,
-      message: `Daily role digests (${summary.digestsSent}) and missed-login reminders (${summary.remindersSent}) processed.`,
-      ...summary
+    const freshUser = (await resolveFreshUser({ user: req.user })) || req.user;
+    const isAdmin = req.user && ['ADMIN', 'SUPER_ADMIN'].includes(req.user.role);
+    const requestedPhone = isAdmin && req.body?.phone ? String(req.body.phone).trim() : '';
+    const targetPhone = requestedPhone || freshUser?.whatsappNumber || freshUser?.phone || '';
+
+    if (!targetPhone) {
+      return res.status(400).json({
+        success: false,
+        message: 'No phone or WhatsApp number provided.'
+      });
+    }
+
+    const mode = String(req.body?.mode || 'template').toLowerCase();
+    const lang = freshUser?.preferredLanguage || 'en';
+
+    if (mode === 'template') {
+      const templateName = String(req.body?.templateName || process.env.WHATSAPP_TEMPLATE_NAME || 'hello_world').trim();
+      const templateLang = String(req.body?.templateLang || process.env.WHATSAPP_TEMPLATE_LANG || 'en_US').trim();
+      const result = await sendWhatsAppMessage({
+        to: targetPhone,
+        message: `Meta Template Test (${templateName}) sent to ${targetPhone}. Reply "hi" on WhatsApp to open 24h AgriSmart bot menu.`,
+        userId: freshUser?._id || freshUser?.id || null,
+        eventType: 'LIVE_TEST_TEMPLATE',
+        lang,
+        templateName,
+        templateLang,
+        forceTemplate: true
+      });
+      return res.json({ success: true, ...result });
+    }
+
+    const customMessage = String(req.body?.message || '').trim();
+    const message = customMessage || buildRoleWelcomeMessage(freshUser, lang);
+    const result = await sendWhatsAppMessage({
+      to: targetPhone,
+      message,
+      userId: freshUser?._id || freshUser?.id || null,
+      eventType: mode === 'welcome' ? 'LIVE_TEST_WELCOME' : 'LIVE_TEST_TEXT',
+      lang
     });
+    return res.json({ success: true, ...result });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }

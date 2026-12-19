@@ -67,6 +67,7 @@ const userSchema = new mongoose.Schema({
   lastDailyMandiSentDate: { type: String, default: '' },
   lastDailyDigestDate: { type: String, default: '' },
   lastInactivityReminderDate: { type: String, default: '' },
+  lastWhatsAppInboundAt: { type: Date, default: null },
   lastLoginAt: { type: Date, default: Date.now },
   preferredLanguage: { type: String, default: 'en' },
   avatarUrl: { type: String, default: '' },

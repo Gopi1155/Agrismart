@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, CheckCircle, XCircle, ShieldAlert, Search, Filter, AlertTriangle, FileText, X, Star, Shield, Lock, Crown, UserPlus, CheckCircle2, Eye, Download, ExternalLink } from 'lucide-react';
+import { Users, CheckCircle, XCircle, ShieldAlert, Search, Filter, AlertTriangle, FileText, X, Star, Shield, Lock, Crown, UserPlus, CheckCircle2, Eye, Download, ExternalLink, MessageCircle, RefreshCw, Send } from 'lucide-react';
 
 const UserManagement: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
@@ -40,6 +40,54 @@ const UserManagement: React.FC = () => {
     delivered?: boolean;
     errorDetail?: string;
   } | null>(null);
+
+  // Meta WhatsApp Live Diagnostics & Test Panel
+  const [waDiagOpen, setWaDiagOpen] = useState(false);
+  const [waDiagLoading, setWaDiagLoading] = useState(false);
+  const [waDiag, setWaDiag] = useState<any>(null);
+  const [waTestPhone, setWaTestPhone] = useState('');
+  const [waTestSending, setWaTestSending] = useState(false);
+  const [waTestResult, setWaTestResult] = useState<any>(null);
+
+  const fetchWhatsAppDiagnostics = async () => {
+    setWaDiagLoading(true);
+    try {
+      const token = localStorage.getItem('agrismart_token');
+      const res = await fetch('/api/whatsapp/diagnostics', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      setWaDiag(data);
+    } catch (e) {
+      setWaDiag({ success: false, setupHint: 'Unable to reach /api/whatsapp/diagnostics' });
+    } finally {
+      setWaDiagLoading(false);
+    }
+  };
+
+  const handleSendAdminWaTest = async (mode: 'template' | 'welcome') => {
+    if (!waTestPhone.trim()) return;
+    setWaTestSending(true);
+    setWaTestResult(null);
+    try {
+      const token = localStorage.getItem('agrismart_token');
+      const res = await fetch('/api/whatsapp/send-test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ phone: waTestPhone.trim(), mode })
+      });
+      const data = await res.json();
+      setWaTestResult(data);
+      fetchWhatsAppDiagnostics();
+    } catch (e) {
+      setWaTestResult({ success: false, errorDetail: 'Network error calling /api/whatsapp/send-test' });
+    } finally {
+      setWaTestSending(false);
+    }
+  };
 
   useEffect(() => {
     const raw = localStorage.getItem('agrismart_user');
@@ -354,16 +402,126 @@ const UserManagement: React.FC = () => {
           </p>
         </div>
 
-        {isSuperAdmin && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
-            onClick={() => setCreateAdminModalOpen(true)}
-            className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black px-5 py-3 rounded-2xl text-xs flex items-center space-x-2 shadow-lg transition shrink-0 border border-amber-400/40"
+            onClick={() => {
+              const next = !waDiagOpen;
+              setWaDiagOpen(next);
+              if (next && !waDiag) fetchWhatsAppDiagnostics();
+            }}
+            className="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold px-4 py-3 rounded-2xl text-xs flex items-center space-x-2 border border-emerald-500/40 transition"
           >
-            <Crown className="w-4 h-4 fill-slate-950" />
-            <span>+ Appoint New District Lead Admin</span>
+            <MessageCircle className="w-4 h-4" />
+            <span>WhatsApp Cloud Status</span>
           </button>
-        )}
+          {isSuperAdmin && (
+            <button
+              onClick={() => setCreateAdminModalOpen(true)}
+              className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black px-5 py-3 rounded-2xl text-xs flex items-center space-x-2 shadow-lg transition shrink-0 border border-amber-400/40"
+            >
+              <Crown className="w-4 h-4 fill-slate-950" />
+              <span>+ Appoint New District Lead Admin</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* WhatsApp Cloud API Diagnostics & Live Test Panel */}
+      {waDiagOpen && (
+        <div className="bg-slate-800/95 border border-emerald-500/40 rounded-2xl p-5 space-y-4 text-xs shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <MessageCircle className="w-4 h-4 text-emerald-400" />
+              <h3 className="text-sm font-black text-white">Meta WhatsApp Cloud API Health &amp; Live Tester</h3>
+              {waDiag?.provider && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  {waDiag.provider}
+                </span>
+              )}
+            </div>
+            <button
+              onClick={fetchWhatsAppDiagnostics}
+              disabled={waDiagLoading}
+              className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold flex items-center gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${waDiagLoading ? 'animate-spin' : ''}`} />
+              <span>Refresh Meta Status</span>
+            </button>
+          </div>
+
+          {waDiag && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="bg-slate-900/80 border border-slate-700 rounded-xl p-3 space-y-1.5">
+                <div className="font-bold text-slate-300">Server Environment &amp; Phone Status</div>
+                <div className="text-slate-400">
+                  Token: <strong className={waDiag.env?.hasToken ? 'text-emerald-400' : 'text-rose-400'}>{waDiag.env?.hasToken ? 'SET' : 'MISSING'}</strong>
+                  {' • '}Phone ID: <code className="text-amber-300">{waDiag.env?.phoneNumberId || 'MISSING'}</code>
+                  {' • '}Verify Token: <strong className={waDiag.env?.hasVerifyToken ? 'text-emerald-400' : 'text-amber-300'}>{waDiag.env?.hasVerifyToken ? 'SET' : 'DEFAULT'}</strong>
+                </div>
+                {waDiag.phoneNumberInfo && (
+                  <div className="text-slate-300">
+                    Number: <strong>{waDiag.phoneNumberInfo.display_phone_number}</strong> ({waDiag.phoneNumberInfo.verified_name})
+                    {' • '}Status:{' '}
+                    <span className={`font-black ${waDiag.phoneNumberInfo.status === 'CONNECTED' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {waDiag.phoneNumberInfo.status}
+                    </span>
+                    {' • '}OTP: <strong>{waDiag.phoneNumberInfo.code_verification_status}</strong>
+                  </div>
+                )}
+                {waDiag.setupHint && (
+                  <div className={`p-2 rounded-lg border text-[11px] ${waDiag.canSendLive ? 'bg-emerald-950/50 border-emerald-500/30 text-emerald-200' : 'bg-amber-950/60 border-amber-500/40 text-amber-200'}`}>
+                    {waDiag.setupHint}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-slate-900/80 border border-slate-700 rounded-xl p-3 space-y-2">
+                <div className="font-bold text-slate-300">Send Live WhatsApp Test</div>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="tel"
+                    value={waTestPhone}
+                    onChange={(e) => setWaTestPhone(e.target.value)}
+                    placeholder="Recipient e.g. +919063229773"
+                    className="flex-1 min-w-[160px] bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-white text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  />
+                  <button
+                    onClick={() => handleSendAdminWaTest('template')}
+                    disabled={waTestSending || !waTestPhone.trim()}
+                    className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold px-3 py-1.5 rounded-xl flex items-center gap-1"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{waTestSending ? 'Sending...' : 'Send hello_world'}</span>
+                  </button>
+                  <button
+                    onClick={() => handleSendAdminWaTest('welcome')}
+                    disabled={waTestSending || !waTestPhone.trim()}
+                    className="bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold px-3 py-1.5 rounded-xl"
+                  >
+                    Send Welcome Text
+                  </button>
+                </div>
+                {waTestResult && (
+                  <div className={`p-2 rounded-lg border text-[11px] ${waTestResult.delivered ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200' : 'bg-rose-950/60 border-rose-500/40 text-rose-200'}`}>
+                    <strong>{waTestResult.status || 'RESULT'}:</strong> {waTestResult.delivered ? `Delivered to ${waTestResult.to}` : (waTestResult.errorDetail || waTestResult.message)}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {Array.isArray(waDiag?.recentFailures) && waDiag.recentFailures.length > 0 && (
+            <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3 space-y-1">
+              <div className="font-bold text-rose-300">Recent Meta Delivery Failures</div>
+              {waDiag.recentFailures.slice(0, 5).map((f: any) => (
+                <div key={f._id} className="text-[11px] text-rose-200/90">
+                  • <strong>{f.to}</strong> ({f.status}): {f.errorDetail || f.message}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Approval + WhatsApp Conversation Starter Banner */}
       {approvalBanner && (

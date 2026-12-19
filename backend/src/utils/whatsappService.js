@@ -260,6 +260,112 @@ const getMetaConfig = () => {
   return { token, phoneNumberId, apiVersion };
 };
 
+const formatMetaErrorHint = (code, fallbackMsg = '') => {
+  const num = Number(code);
+  if (num === 131030) {
+    return `[#131030] Recipient number is not in your Meta Test Number allowed list. Add it under Meta Developers -> WhatsApp -> API Setup -> "To" (Manage phone number list), or connect a verified live number. (${fallbackMsg})`;
+  }
+  if (num === 131047) {
+    return `[#131047] 24-hour customer window closed. Ask the user to send "hi" to your WhatsApp number first, or send an approved Meta template (e.g. hello_world). (${fallbackMsg})`;
+  }
+  if (num === 131026) {
+    return `[#131026] Message undeliverable — check that the recipient has active WhatsApp, valid country code (+91...), and has not blocked business messages. (${fallbackMsg})`;
+  }
+  if (num === 131042 || num === 131048) {
+    return `[#${num}] Meta Business eligibility or payment configuration issue. Check WhatsApp Manager -> Payment settings. (${fallbackMsg})`;
+  }
+  if (num === 131000 || num === 133010 || num === 131009) {
+    return `[#${num}] Sender Phone Number ID is not verified/connected on Cloud API yet. Complete OTP verification & registration in WhatsApp Manager. (${fallbackMsg})`;
+  }
+  if (num === 190) {
+    return `[#190] Meta WHATSAPP_TOKEN is invalid or expired. Generate a permanent System User token in Meta Business Settings. (${fallbackMsg})`;
+  }
+  return code ? `[#${code}] ${fallbackMsg}` : String(fallbackMsg || 'Unknown Meta delivery error');
+};
+
+/**
+ * Inspect live Meta Cloud API Phone Number & Token status (without exposing secret token).
+ */
+const getMetaDiagnostics = async () => {
+  const { token, phoneNumberId, apiVersion } = getMetaConfig();
+  const provider = getConfiguredProvider();
+  const publicNumber = String(process.env.WHATSAPP_PUBLIC_NUMBER || '').trim();
+  const verifyTokenSet = Boolean(String(process.env.WHATSAPP_VERIFY_TOKEN || '').trim());
+
+  const result = {
+    provider,
+    apiVersion,
+    env: {
+      hasToken: Boolean(token),
+      hasPhoneNumberId: Boolean(phoneNumberId),
+      hasVerifyToken: verifyTokenSet,
+      hasPublicNumber: Boolean(publicNumber),
+      phoneNumberId: phoneNumberId || null,
+      publicNumber: publicNumber || null
+    },
+    phoneNumberInfo: null,
+    tokenInfo: null,
+    canSendLive: false,
+    setupHint: ''
+  };
+
+  if (provider !== 'meta') {
+    result.setupHint =
+      provider === 'twilio'
+        ? 'Twilio WhatsApp provider is active.'
+        : 'WHATSAPP_TOKEN or WHATSAPP_PHONE_NUMBER_ID is missing on this server — running in Preview Mode.';
+    return result;
+  }
+
+  try {
+    const phoneResp = await axios.get(
+      `https://graph.facebook.com/${apiVersion}/${phoneNumberId}?fields=display_phone_number,verified_name,code_verification_status,quality_rating,status,name_status,platform_type`,
+      { headers: { Authorization: `Bearer ${token}` }, timeout: 6000 }
+    );
+    result.phoneNumberInfo = phoneResp.data || null;
+  } catch (err) {
+    const metaErr = err.response?.data?.error;
+    result.phoneNumberError = formatMetaErrorHint(metaErr?.code || err.response?.status, metaErr?.message || err.message);
+  }
+
+  try {
+    const tokResp = await axios.get(
+      `https://graph.facebook.com/${apiVersion}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(token)}`,
+      { timeout: 6000 }
+    );
+    const d = tokResp.data?.data || {};
+    result.tokenInfo = {
+      isValid: Boolean(d.is_valid),
+      type: d.type || null,
+      application: d.application || null,
+      expiresAt: d.expires_at ?? null,
+      neverExpires: d.expires_at === 0,
+      scopes: Array.isArray(d.scopes) ? d.scopes : []
+    };
+  } catch (err) {
+    const metaErr = err.response?.data?.error;
+    result.tokenError = formatMetaErrorHint(metaErr?.code || err.response?.status, metaErr?.message || err.message);
+  }
+
+  const info = result.phoneNumberInfo;
+  if (info) {
+    const isConnected = info.status === 'CONNECTED';
+    const isTestNumber = String(info.verified_name || '').toLowerCase() === 'test number';
+    result.canSendLive = Boolean(isConnected && result.tokenInfo?.isValid !== false);
+    if (!isConnected || info.code_verification_status !== 'VERIFIED') {
+      result.setupHint = `Phone ${info.display_phone_number || phoneNumberId} is ${info.status || 'NOT_CONNECTED'} (${info.code_verification_status || 'NOT_VERIFIED'}). Complete OTP verification & Cloud API registration in Meta WhatsApp Manager.`;
+    } else if (isTestNumber) {
+      result.setupHint = `Meta Test Number (${info.display_phone_number}) is CONNECTED. It can message up to 5 recipient numbers added under Meta App -> WhatsApp -> API Setup -> "To", and those recipients must reply "hi" (or receive "hello_world" template first).`;
+    } else {
+      result.setupHint = `Live WhatsApp Business number ${info.display_phone_number} (${info.verified_name}) is CONNECTED.`;
+    }
+  } else if (result.phoneNumberError) {
+    result.setupHint = result.phoneNumberError;
+  }
+
+  return result;
+};
+
 /**
  * Detect which real WhatsApp API provider is configured in environment variables.
  */
@@ -300,10 +406,19 @@ const recordWhatsAppLog = (entry) => {
 /**
  * Send a WhatsApp message via Meta Cloud API, Twilio WhatsApp, or store in preview feed if keys aren't set yet.
  */
-const sendWhatsAppMessage = async ({ to, message, userId = null, eventType = 'NOTIFICATION', lang = 'en' }) => {
+const sendWhatsAppMessage = async ({
+  to,
+  message,
+  userId = null,
+  eventType = 'NOTIFICATION',
+  lang = 'en',
+  templateName = '',
+  templateLang = '',
+  forceTemplate = false
+}) => {
   const e164 = toE164(to);
   const norm10 = normalizePhone10(to);
-  if (!e164 || !message) {
+  if (!e164 || (!message && !forceTemplate)) {
     return { delivered: false, status: 'SKIPPED_INVALID_RECIPIENT', to: e164 };
   }
 
@@ -313,6 +428,7 @@ const sendWhatsAppMessage = async ({ to, message, userId = null, eventType = 'NO
   let errorDetail = null;
   let errorCode = null;
   let templateFallbackSent = false;
+  let effectiveMessage = message || '';
 
   if (provider === 'meta') {
     const { token, phoneNumberId, apiVersion } = getMetaConfig();
@@ -322,56 +438,86 @@ const sendWhatsAppMessage = async ({ to, message, userId = null, eventType = 'NO
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json'
     };
+    const resolvedTemplateName = String(templateName || process.env.WHATSAPP_TEMPLATE_NAME || 'hello_world').trim();
+    const resolvedTemplateLang = String(templateLang || process.env.WHATSAPP_TEMPLATE_LANG || 'en_US').trim();
 
-    try {
-      const resp = await axios.post(
-        url,
-        {
-          messaging_product: 'whatsapp',
-          recipient_type: 'individual',
-          to: metaTo,
-          type: 'text',
-          text: { preview_url: false, body: message }
-        },
-        { headers: metaHeaders, timeout: 8000 }
-      );
-      status = 'SENT_META';
-      providerMessageId = resp.data?.messages?.[0]?.id || null;
-    } catch (err) {
-      const metaErr = err.response?.data?.error;
-      errorCode = metaErr?.code || err.response?.status || null;
-      const baseMsg = metaErr?.message || err.message;
-      errorDetail = errorCode ? `[#${errorCode}] ${baseMsg}` : baseMsg;
-      status = 'FAILED_META';
-      console.warn('⚠️ Meta WhatsApp send error:', errorDetail);
+    if (forceTemplate) {
+      try {
+        const tplResp = await axios.post(
+          url,
+          {
+            messaging_product: 'whatsapp',
+            to: metaTo,
+            type: 'template',
+            template: {
+              name: resolvedTemplateName,
+              language: { code: resolvedTemplateLang }
+            }
+          },
+          { headers: metaHeaders, timeout: 8000 }
+        );
+        status = 'SENT_META_TEMPLATE';
+        templateFallbackSent = true;
+        providerMessageId = tplResp.data?.messages?.[0]?.id || null;
+        if (!effectiveMessage) {
+          effectiveMessage = `[Meta Template: ${resolvedTemplateName} (${resolvedTemplateLang})]`;
+        }
+      } catch (tplErr) {
+        const metaErr = tplErr.response?.data?.error;
+        errorCode = metaErr?.code || tplErr.response?.status || null;
+        errorDetail = formatMetaErrorHint(errorCode, metaErr?.message || tplErr.message);
+        status = 'FAILED_META';
+        console.warn('⚠️ Meta WhatsApp template send error:', errorDetail);
+      }
+    } else {
+      try {
+        const resp = await axios.post(
+          url,
+          {
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: metaTo,
+            type: 'text',
+            text: { preview_url: false, body: message }
+          },
+          { headers: metaHeaders, timeout: 8000 }
+        );
+        status = 'SENT_META';
+        providerMessageId = resp.data?.messages?.[0]?.id || null;
+      } catch (err) {
+        const metaErr = err.response?.data?.error;
+        errorCode = metaErr?.code || err.response?.status || null;
+        const baseMsg = metaErr?.message || err.message;
+        errorDetail = formatMetaErrorHint(errorCode, baseMsg);
+        status = 'FAILED_META';
+        console.warn('⚠️ Meta WhatsApp send error:', errorDetail);
 
-      // If Meta blocks free-form text outside the 24-hour window (#131047), fall back to an approved template
-      if (Number(errorCode) === 131047 && process.env.WHATSAPP_TEMPLATE_FALLBACK !== 'false') {
-        const templateName = String(process.env.WHATSAPP_TEMPLATE_NAME || 'hello_world').trim();
-        const templateLang = String(process.env.WHATSAPP_TEMPLATE_LANG || 'en_US').trim();
-        try {
-          const tplResp = await axios.post(
-            url,
-            {
-              messaging_product: 'whatsapp',
-              to: metaTo,
-              type: 'template',
-              template: {
-                name: templateName,
-                language: { code: templateLang }
-              }
-            },
-            { headers: metaHeaders, timeout: 8000 }
-          );
-          status = 'SENT_META_TEMPLATE';
-          templateFallbackSent = true;
-          providerMessageId = tplResp.data?.messages?.[0]?.id || null;
-          errorDetail = `24h window closed for text (#131047); sent "${templateName}" template so user can reply and unlock chat.`;
-        } catch (tplErr) {
-          const tplMetaErr = tplErr.response?.data?.error;
-          const tplCode = tplMetaErr?.code || tplErr.response?.status || '';
-          const tplMsg = tplMetaErr?.message || tplErr.message;
-          errorDetail = `${errorDetail} | Template fallback failed: ${tplCode ? `[#${tplCode}] ` : ''}${tplMsg}`;
+        // If Meta blocks free-form text outside the 24-hour window (#131047), fall back to an approved template
+        if (Number(errorCode) === 131047 && process.env.WHATSAPP_TEMPLATE_FALLBACK !== 'false') {
+          try {
+            const tplResp = await axios.post(
+              url,
+              {
+                messaging_product: 'whatsapp',
+                to: metaTo,
+                type: 'template',
+                template: {
+                  name: resolvedTemplateName,
+                  language: { code: resolvedTemplateLang }
+                }
+              },
+              { headers: metaHeaders, timeout: 8000 }
+            );
+            status = 'SENT_META_TEMPLATE';
+            templateFallbackSent = true;
+            providerMessageId = tplResp.data?.messages?.[0]?.id || null;
+            errorDetail = `24h window closed for text (#131047); sent "${resolvedTemplateName}" template so user can reply and unlock chat.`;
+          } catch (tplErr) {
+            const tplMetaErr = tplErr.response?.data?.error;
+            const tplCode = tplMetaErr?.code || tplErr.response?.status || '';
+            const tplMsg = tplMetaErr?.message || tplErr.message;
+            errorDetail = `${errorDetail} | Template fallback failed: ${formatMetaErrorHint(tplCode, tplMsg)}`;
+          }
         }
       }
     }
@@ -416,7 +562,7 @@ const sendWhatsAppMessage = async ({ to, message, userId = null, eventType = 'NO
     userId: userId ? String(userId) : null,
     phone10: norm10,
     to: e164,
-    message,
+    message: effectiveMessage,
     providerMessageId,
     errorCode,
     errorDetail,
@@ -428,7 +574,7 @@ const sendWhatsAppMessage = async ({ to, message, userId = null, eventType = 'NO
     provider,
     status,
     to: e164,
-    message,
+    message: effectiveMessage,
     errorCode,
     errorDetail,
     templateFallbackSent,
@@ -827,7 +973,7 @@ const updateRequestStatusFromWhatsApp = async (user, actionWord, targetReqId) =>
 /**
  * 2-Way WhatsApp Bot Command Router (localized across all 13 languages & district-scoped).
  */
-const handleIncomingWhatsAppCommand = async ({ fromPhone, text }) => {
+const handleIncomingWhatsAppCommand = async ({ fromPhone, text, isWebhookInbound = false }) => {
   const incomingText = String(text || '').trim();
   const norm10 = normalizePhone10(fromPhone);
 
@@ -847,6 +993,10 @@ const handleIncomingWhatsAppCommand = async ({ fromPhone, text }) => {
       phone: toE164(fromPhone) || fromPhone
     });
     return { foundUser: false, user: null, replyText };
+  }
+
+  if (isWebhookInbound) {
+    await persistUserWhatsAppFields(user, { lastWhatsAppInboundAt: new Date() });
   }
 
   const lang = normalizeLang(user.preferredLanguage || 'en');
@@ -1381,6 +1531,10 @@ module.exports = {
   normalizePhone10,
   toE164,
   getConfiguredProvider,
+  getMetaConfig,
+  getMetaDiagnostics,
+  formatMetaErrorHint,
+  recordWhatsAppLog,
   resolveFreshUser,
   buildRoleWelcomeMessage,
   buildWhatsAppDeepLink,
