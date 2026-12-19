@@ -1,5 +1,8 @@
+const mongoose = require('mongoose');
 const DistrictService = require('../models/DistrictService');
+const User = require('../models/User');
 const { Notification, AuditLog } = require('../models/NotificationAudit');
+const { memoryStore } = require('../config/db');
 const { allIndiaLocations } = require('./locationController');
 
 // Dynamic store for district support hotlines grounded in official District Collector / Admin contact
@@ -146,8 +149,141 @@ const sendDistrictSupportMessage = async (req, res) => {
   }
 };
 
+const withDbTimeout = (promise, ms = 5000) => {
+  let timeoutId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error('DB operation timeout')), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeoutId));
+};
+
+const escapeRegex = (value) => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const isAssignedDistrictAdminForDistrict = (user, districtRegex) => {
+  if (!user || user.role === 'SUPER_ADMIN') return false;
+  if (user.verificationStatus === 'SUSPENDED' || user.verificationStatus === 'REJECTED') return false;
+  const hasAdminRole =
+    user.role === 'ADMIN' ||
+    user.role === 'DISTRICT_ADMIN' ||
+    user.isDistrictAdmin === true;
+  if (!hasAdminRole) return false;
+
+  const managed = String(user.managedDistrict || '').trim();
+  const homeDist = String(user.district || '').trim();
+  if (managed) return districtRegex.test(managed);
+  return districtRegex.test(homeDist);
+};
+
+// @desc    Lookup Super-Admin-appointed District Nodal Officer / Admin for a district
+// @route   GET /api/district-services/nodal-officer?district=...&state=...
+// @access  Public
+const getDistrictNodalOfficer = async (req, res) => {
+  try {
+    const targetDistrict = String(req.query.district || '').trim();
+    const targetState = String(req.query.state || '').trim();
+
+    if (!targetDistrict) {
+      return res.json({
+        success: true,
+        assigned: false,
+        district: '',
+        officer: null
+      });
+    }
+
+    const districtRegex = new RegExp(`^${escapeRegex(targetDistrict)}$`, 'i');
+    const isDbConnected = mongoose.connection.readyState === 1;
+    let candidates = null;
+
+    if (isDbConnected) {
+      try {
+        candidates = await withDbTimeout(
+          User.find({
+            $and: [
+              { role: { $ne: 'SUPER_ADMIN' } },
+              { verificationStatus: { $nin: ['SUSPENDED', 'REJECTED'] } },
+              {
+                $or: [
+                  { role: { $in: ['ADMIN', 'DISTRICT_ADMIN'] } },
+                  { isDistrictAdmin: true }
+                ]
+              },
+              {
+                $or: [
+                  { managedDistrict: districtRegex },
+                  {
+                    $and: [
+                      {
+                        $or: [
+                          { managedDistrict: '' },
+                          { managedDistrict: { $exists: false } },
+                          { managedDistrict: null }
+                        ]
+                      },
+                      { district: districtRegex }
+                    ]
+                  }
+                ]
+              }
+            ]
+          })
+            .select('name phone district managedDistrict state role isDistrictAdmin verificationStatus createdAt')
+            .sort({ createdAt: -1 })
+            .lean(),
+          5000
+        );
+      } catch (err) {
+        console.warn('⚠️ getDistrictNodalOfficer MongoDB lookup warning:', err.message);
+        candidates = null;
+      }
+    }
+
+    if (!Array.isArray(candidates)) {
+      candidates = (memoryStore.users || [])
+        .filter((u) => isAssignedDistrictAdminForDistrict(u, districtRegex))
+        .slice()
+        .reverse();
+    }
+
+    let officer = null;
+    if (candidates.length > 0) {
+      officer =
+        (targetState &&
+          candidates.find(
+            (u) => String(u.state || '').trim().toLowerCase() === targetState.toLowerCase()
+          )) ||
+        candidates[0];
+    }
+
+    if (!officer || !String(officer.phone || '').trim()) {
+      return res.json({
+        success: true,
+        assigned: false,
+        district: targetDistrict,
+        officer: null
+      });
+    }
+
+    const assignedDistrict = String(officer.managedDistrict || officer.district || targetDistrict).trim();
+    return res.json({
+      success: true,
+      assigned: true,
+      district: assignedDistrict,
+      officer: {
+        name: String(officer.name || 'District Nodal Officer').trim(),
+        phone: String(officer.phone).trim(),
+        district: assignedDistrict,
+        state: String(officer.state || '').trim()
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   getDistrictSupport,
   getAllDistrictServices,
-  sendDistrictSupportMessage
+  sendDistrictSupportMessage,
+  getDistrictNodalOfficer
 };

@@ -1,9 +1,75 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { getAllStates, getDistrictsForState } from '../utils/indiaTerritories';
 import BackButton from '../components/BackButton';
-import { ShieldCheck, Lock, FileText, Database, EyeOff, PhoneCall, Scale, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Lock, FileText, Database, EyeOff, PhoneCall, Scale, CheckCircle2, MapPin } from 'lucide-react';
+
+interface NodalOfficerInfo {
+  name: string;
+  phone: string;
+  district: string;
+  state?: string;
+}
 
 const PrivacyPolicy: React.FC = () => {
+  const { user } = useAuth();
+  const allStates = getAllStates();
+
+  const [selectedState, setSelectedState] = useState<string>(
+    () => user?.state || localStorage.getItem('agrismart_user_state') || 'Andhra Pradesh'
+  );
+  const districts = getDistrictsForState(selectedState);
+  const [selectedDistrict, setSelectedDistrict] = useState<string>(
+    () => user?.district || localStorage.getItem('agrismart_user_district') || 'Guntur'
+  );
+  const [nodalOfficer, setNodalOfficer] = useState<NodalOfficerInfo | null>(null);
+  const [officerLoading, setOfficerLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (user?.state) setSelectedState(user.state);
+    if (user?.district) setSelectedDistrict(user.district);
+  }, [user?.state, user?.district]);
+
+  useEffect(() => {
+    const cleanDistrict = selectedDistrict.trim();
+    if (!cleanDistrict) {
+      setNodalOfficer(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setOfficerLoading(true);
+
+    fetch(
+      `/api/district-services/nodal-officer?district=${encodeURIComponent(cleanDistrict)}&state=${encodeURIComponent(selectedState)}`,
+      { signal: controller.signal }
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && data.assigned && data.officer?.phone) {
+          setNodalOfficer(data.officer);
+        } else {
+          setNodalOfficer(null);
+        }
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          setNodalOfficer(null);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setOfficerLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [selectedDistrict, selectedState]);
+
+  const telHref = nodalOfficer?.phone
+    ? `tel:${nodalOfficer.phone.replace(/[^0-9+]/g, '')}`
+    : '';
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in">
       <div className="flex items-center justify-between">
@@ -132,19 +198,78 @@ const PrivacyPolicy: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="text-xs text-emerald-950">
-            <strong className="block text-sm">Questions or Data Removal Requests?</strong>
-            <span>Contact your District Nodal Officer or call the 24/7 Toll-Free Kisan Helpline (1800-180-1551).</span>
+        <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="text-xs text-emerald-950 space-y-1" aria-live="polite">
+              <strong className="block text-sm">Questions or Data Removal Requests?</strong>
+              {officerLoading ? (
+                <span>Checking assigned District Nodal Officer for {selectedDistrict}...</span>
+              ) : nodalOfficer ? (
+                <span>
+                  Contact your <strong>{nodalOfficer.district}</strong> District Nodal Officer (
+                  <strong>{nodalOfficer.name}</strong>) for assistance or data removal requests.
+                </span>
+              ) : (
+                <span>
+                  No District Nodal Officer number is assigned for <strong>{selectedDistrict}</strong> yet.
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!officerLoading && nodalOfficer && telHref && (
+                <a href={telHref} className="btn-primary !py-2 !px-4 text-xs inline-flex items-center gap-1.5">
+                  <PhoneCall className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{nodalOfficer.phone}</span>
+                </a>
+              )}
+              <Link to="/roles" className="btn-outline !py-2 !px-4 text-xs">
+                Back to Roles
+              </Link>
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <a href="tel:18001801551" className="btn-primary !py-2 !px-4 text-xs">
-              <PhoneCall className="w-3.5 h-3.5" />
-              <span>1800-180-1551</span>
-            </a>
-            <Link to="/roles" className="btn-outline !py-2 !px-4 text-xs">
-              Back to Roles
-            </Link>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-emerald-200/80">
+            <div>
+              <label htmlFor="privacy-state" className="block text-[11px] font-bold text-emerald-950 mb-1 flex items-center gap-1">
+                <MapPin className="w-3 h-3 text-emerald-700" aria-hidden="true" />
+                <span>State</span>
+              </label>
+              <select
+                id="privacy-state"
+                value={selectedState}
+                onChange={(e) => {
+                  const nextState = e.target.value;
+                  setSelectedState(nextState);
+                  const nextDistricts = getDistrictsForState(nextState);
+                  if (nextDistricts.length > 0) setSelectedDistrict(nextDistricts[0]);
+                }}
+                className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              >
+                {allStates.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="privacy-district" className="block text-[11px] font-bold text-emerald-950 mb-1 flex items-center gap-1">
+                <MapPin className="w-3 h-3 text-emerald-700" aria-hidden="true" />
+                <span>District</span>
+              </label>
+              <select
+                id="privacy-district"
+                value={selectedDistrict}
+                onChange={(e) => setSelectedDistrict(e.target.value)}
+                className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              >
+                {selectedDistrict && !districts.includes(selectedDistrict) && (
+                  <option value={selectedDistrict}>{selectedDistrict}</option>
+                )}
+                {districts.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       </section>
