@@ -53,20 +53,19 @@ async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg') {
 
   const parts = [];
 
-  // If image or audio data is provided, attach as inline multimodal part
+  // If image data is provided, attach as inline multimodal image part
   if (imageBase64 && typeof imageBase64 === 'string') {
     let cleanBase64 = imageBase64;
     let cleanMime = mimeType || 'image/jpeg';
     if (imageBase64.includes(';base64,')) {
-      const match = imageBase64.match(/^data:((?:image|audio)\/[a-zA-Z0-9.+-]+)(?:;[^,]*)?;base64,(.+)$/i);
+      const match = imageBase64.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
       if (match) {
-        cleanMime = match[1].toLowerCase();
+        cleanMime = match[1];
         cleanBase64 = match[2];
       } else {
         cleanBase64 = imageBase64.split(';base64,')[1];
       }
     }
-    cleanMime = String(cleanMime).split(';')[0].trim().toLowerCase() || 'image/jpeg';
     parts.push({
       inlineData: {
         mimeType: cleanMime,
@@ -1201,45 +1200,6 @@ Respond with valid JSON ONLY matching this schema:
     });
   } catch (error) {
     console.error('Predictive analytics error:', error);
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-// @desc    Transcribe short microphone audio via Gemini multimodal fallback
-// @route   POST /api/ai/transcribe-audio
-// @access  Public (size-capped fallback when browser Web Speech API is unavailable)
-exports.transcribeAudio = async (req, res) => {
-  try {
-    const { audioBase64, mimeType, language = 'en' } = req.body || {};
-    if (!audioBase64 || typeof audioBase64 !== 'string') {
-      return res.status(400).json({ success: false, message: 'Audio payload is required.' });
-    }
-    if (audioBase64.length > 3500000) {
-      return res.status(413).json({ success: false, message: 'Audio clip is too large. Please keep voice input under 12 seconds.' });
-    }
-
-    const langCode = String(language || 'en').toLowerCase();
-    const langLabel = AI_LANGUAGE_NAMES[langCode] || 'English';
-    const baseMime = String(mimeType || 'audio/webm').split(';')[0].trim().toLowerCase() || 'audio/webm';
-    const safeMime = /^audio\/[a-z0-9.+-]+$/i.test(baseMime) ? baseMime : 'audio/webm';
-
-    const prompt = `Listen to this agricultural voice input and transcribe ONLY the exact spoken words cleanly in ${langLabel}. Do not add explanations, labels, or extra punctuation unless spoken. Return strict JSON: {"transcript": "..."}. If silent or unintelligible, return {"transcript": ""}.`;
-    const aiResp = await callGeminiAi(prompt, audioBase64, safeMime);
-    if (!aiResp || !aiResp.data) {
-      return res.status(503).json({
-        success: false,
-        message: 'Speech transcription service is temporarily unavailable.'
-      });
-    }
-
-    const transcript = typeof aiResp.data.transcript === 'string' ? aiResp.data.transcript.trim() : '';
-    return res.json({
-      success: true,
-      transcript,
-      modelUsed: aiResp.modelUsed
-    });
-  } catch (error) {
-    console.error('Audio transcription error:', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 };

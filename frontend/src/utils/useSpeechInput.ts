@@ -80,66 +80,19 @@ function mergeTranscript(existingValue: string, spoken: string, mode: SpeechMerg
   return cleanSpoken;
 }
 
-function pickSupportedAudioMime(): string {
-  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
-    return '';
-  }
-  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
-  return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || '';
-}
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read audio recording'));
-    reader.readAsDataURL(blob);
-  });
-}
-
 /**
- * Reusable voice dictation hook supporting Web Speech API plus automatic
- * MediaRecorder -> /api/ai/transcribe-audio fallback for browsers where Web Speech
- * is unavailable or blocked (`service-not-allowed`).
+ * Reusable Web Speech API dictation hook supporting all 13 AgriSmart Indian locales.
  */
 export function useSpeechInput({ language, onResult, onError }: UseSpeechInputOptions) {
   const [activeField, setActiveField] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
-  const recorderRef = useRef<{
-    recorder: MediaRecorder;
-    stream: MediaStream;
-    timer: ReturnType<typeof setTimeout>;
-  } | null>(null);
-  const speechApiBlockedRef = useRef(false);
   const onResultRef = useRef(onResult);
   const onErrorRef = useRef(onError);
 
   onResultRef.current = onResult;
   onErrorRef.current = onError;
 
-  const canRecordAudio =
-    typeof window !== 'undefined' &&
-    typeof navigator !== 'undefined' &&
-    Boolean(navigator.mediaDevices?.getUserMedia) &&
-    typeof MediaRecorder !== 'undefined';
-
-  const isSupported = getSpeechRecognitionConstructor() !== null || canRecordAudio;
-
-  const stopRecorderOnly = useCallback(() => {
-    const active = recorderRef.current;
-    if (!active) return;
-    clearTimeout(active.timer);
-    if (active.recorder.state !== 'inactive') {
-      try {
-        active.recorder.stop();
-      } catch {
-        // Ignore stop errors.
-      }
-    } else {
-      active.stream.getTracks().forEach((t) => t.stop());
-    }
-    recorderRef.current = null;
-  }, []);
+  const isSupported = getSpeechRecognitionConstructor() !== null;
 
   const stopListening = useCallback(() => {
     if (recognitionRef.current) {
@@ -150,9 +103,8 @@ export function useSpeechInput({ language, onResult, onError }: UseSpeechInputOp
       }
       recognitionRef.current = null;
     }
-    stopRecorderOnly();
     setActiveField(null);
-  }, [stopRecorderOnly]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -164,108 +116,19 @@ export function useSpeechInput({ language, onResult, onError }: UseSpeechInputOp
         }
         recognitionRef.current = null;
       }
-      stopRecorderOnly();
     };
-  }, [stopRecorderOnly]);
-
-  const startMediaRecorderFallback = useCallback(
-    async (fieldKey: string, existingValue: string, mode: SpeechMergeMode) => {
-      if (!canRecordAudio) {
-        onErrorRef.current?.('unsupported');
-        return;
-      }
-
-      let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      } catch (err: any) {
-        const name = String(err?.name || '');
-        if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
-          onErrorRef.current?.('permission-denied');
-        } else {
-          onErrorRef.current?.('generic');
-        }
-        setActiveField(null);
-        return;
-      }
-
-      try {
-        const mimeType = pickSupportedAudioMime();
-        const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-        const chunks: BlobPart[] = [];
-
-        recorder.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-        };
-
-        recorder.onstop = async () => {
-          stream.getTracks().forEach((t) => t.stop());
-          setActiveField((prev) => (prev === fieldKey ? null : prev));
-
-          if (chunks.length === 0) {
-            onErrorRef.current?.('no-speech');
-            return;
-          }
-
-          try {
-            const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' });
-            const audioBase64 = await blobToDataUrl(blob);
-            const token = localStorage.getItem('agrismart_token');
-            const resp = await fetch('/api/ai/transcribe-audio', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                ...(token ? { Authorization: `Bearer ${token}` } : {})
-              },
-              body: JSON.stringify({
-                audioBase64,
-                mimeType: blob.type || 'audio/webm',
-                language
-              })
-            });
-            const data = await resp.json().catch(() => null);
-            const spoken = String(data?.transcript || '').trim();
-            if (!resp.ok || !data?.success) {
-              onErrorRef.current?.('generic');
-              return;
-            }
-            if (!spoken) {
-              onErrorRef.current?.('no-speech');
-              return;
-            }
-            onResultRef.current(fieldKey, mergeTranscript(existingValue, spoken, mode));
-          } catch {
-            onErrorRef.current?.('generic');
-          }
-        };
-
-        const timer = setTimeout(() => {
-          if (recorder.state !== 'inactive') {
-            try {
-              recorder.stop();
-            } catch {
-              // Ignore timer stop errors.
-            }
-          }
-          recorderRef.current = null;
-        }, 9000);
-
-        recorderRef.current = { recorder, stream, timer };
-        setActiveField(fieldKey);
-        recorder.start();
-      } catch {
-        stream.getTracks().forEach((t) => t.stop());
-        setActiveField(null);
-        onErrorRef.current?.('generic');
-      }
-    },
-    [canRecordAudio, language]
-  );
+  }, []);
 
   const toggleListening = useCallback(
     (fieldKey: string, existingValue = '', mode: SpeechMergeMode = 'replace') => {
       if (activeField === fieldKey) {
         stopListening();
+        return;
+      }
+
+      const SpeechRecognitionCtor = getSpeechRecognitionConstructor();
+      if (!SpeechRecognitionCtor) {
+        onErrorRef.current?.('unsupported');
         return;
       }
 
@@ -276,13 +139,6 @@ export function useSpeechInput({ language, onResult, onError }: UseSpeechInputOp
           // Ignore errors stopping previous field recognition.
         }
         recognitionRef.current = null;
-      }
-      stopRecorderOnly();
-
-      const SpeechRecognitionCtor = getSpeechRecognitionConstructor();
-      if (!SpeechRecognitionCtor || speechApiBlockedRef.current) {
-        void startMediaRecorderFallback(fieldKey, existingValue, mode);
-        return;
       }
 
       try {
@@ -305,19 +161,15 @@ export function useSpeechInput({ language, onResult, onError }: UseSpeechInputOp
 
         recognition.onerror = (event) => {
           const err = event?.error || '';
-          recognitionRef.current = null;
-          setActiveField(null);
           if (err === 'aborted') return;
-          if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'network' || err === 'audio-capture') {
-            speechApiBlockedRef.current = true;
-            void startMediaRecorderFallback(fieldKey, existingValue, mode);
-            return;
-          }
-          if (err === 'no-speech') {
+          if (err === 'not-allowed' || err === 'service-not-allowed') {
+            onErrorRef.current?.('permission-denied');
+          } else if (err === 'no-speech') {
             onErrorRef.current?.('no-speech');
           } else {
             onErrorRef.current?.('generic');
           }
+          setActiveField(null);
         };
 
         recognition.onend = () => {
@@ -331,11 +183,10 @@ export function useSpeechInput({ language, onResult, onError }: UseSpeechInputOp
       } catch {
         recognitionRef.current = null;
         setActiveField(null);
-        speechApiBlockedRef.current = true;
-        void startMediaRecorderFallback(fieldKey, existingValue, mode);
+        onErrorRef.current?.('generic');
       }
     },
-    [activeField, language, startMediaRecorderFallback, stopListening, stopRecorderOnly]
+    [activeField, language, stopListening]
   );
 
   return {
