@@ -408,6 +408,15 @@ Respond in valid JSON only with this exact schema:
   "recommendedAction": "<Immediate guidance in ${targetLanguageName}>",
   "chemicalTreatment": "<Exact chemical pesticide/fungicide and dosage per liter in ${targetLanguageName}>",
   "organicTreatment": "<Organic / biological remedy in ${targetLanguageName}>",
+  "recommendedProducts": [
+    {
+      "name": "<Specific Fertilizer / Fungicide / Pesticide / Bio-input Product Name in ${targetLanguageName}>",
+      "category": "FERTILIZER | PESTICIDE | CROP_PROTECTION",
+      "activeIngredient": "<Active nutrient or chemical concentration in ${targetLanguageName}>",
+      "dosage": "<Exact field dosage in ${targetLanguageName}>",
+      "purpose": "<How it helps recover from this disease in ${targetLanguageName}>"
+    }
+  ],
   "treatmentTimeline": [
     { "day": "<Day 1 in ${targetLanguageName}>", "action": "<Immediate isolation & treatment in ${targetLanguageName}>" },
     { "day": "<Day 3-5 in ${targetLanguageName}>", "action": "<Follow-up check / booster spray in ${targetLanguageName}>" },
@@ -483,6 +492,29 @@ Respond in valid JSON only with this exact schema:
         recommendedAction: result.recommendedAction,
         chemicalTreatment: result.chemicalTreatment || 'Apply recommended broad-spectrum fungicide / bactericide per agronomist dosage.',
         organicTreatment: result.organicTreatment || 'Spray 5ml/L cold-pressed neem oil (10,000 ppm) with mild soap emulsifier.',
+        recommendedProducts: [
+          {
+            name: result.pathogenType === 'Virus' ? 'Imidacloprid 17.8% SL (Vector Control)' : 'Tricyclazole 75% WP Fungicide',
+            category: 'PESTICIDE',
+            activeIngredient: result.chemicalTreatment || 'Targeted crop protection formulation',
+            dosage: result.pathogenType === 'Virus' ? '0.3 - 0.5 ml/Litre water' : '0.6 g/Litre water',
+            purpose: 'Stops disease/vector spread across healthy surrounding crop foliage.'
+          },
+          {
+            name: 'Cold-Pressed Neem Oil (10,000 ppm)',
+            category: 'CROP_PROTECTION',
+            activeIngredient: 'Azadirachtin 10,000 ppm Bio-Extract',
+            dosage: '3 - 5 ml/Litre water',
+            purpose: 'Organic broad-spectrum repellent and bio-shield safe for beneficial insects.'
+          },
+          {
+            name: 'NPK 19-19-19 Water Soluble + Zinc Booster',
+            category: 'FERTILIZER',
+            activeIngredient: 'Balanced 19% N : 19% P₂O₅ : 19% K₂O + Chelated Zinc',
+            dosage: '5 g/Litre foliar spray',
+            purpose: 'Accelerates fresh leaf recovery and builds plant immunity after infection.'
+          }
+        ],
         treatmentTimeline: [
           { day: 'Day 1 (Immediate)', action: 'Remove heavily infected leaves and apply initial targeted spray during cool evening hours.' },
           { day: 'Day 4 - 5', action: 'Inspect fresh shoots for lesion arrest; install yellow/blue sticky traps if vectors persist.' },
@@ -493,6 +525,28 @@ Respond in valid JSON only with this exact schema:
       };
     }
 
+    const searchQueryParts = [
+      aiDiagnosis.diseaseName,
+      aiDiagnosis.chemicalTreatment,
+      aiDiagnosis.organicTreatment,
+      ...(Array.isArray(aiDiagnosis.recommendedProducts) ? aiDiagnosis.recommendedProducts.map((p) => p.name) : [])
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    let matchedCatalogProducts = await findMatchedCatalogProducts({
+      productName: searchQueryParts,
+      category: 'PESTICIDE',
+      query: cropName || ''
+    });
+
+    if (!matchedCatalogProducts || matchedCatalogProducts.length === 0) {
+      matchedCatalogProducts = await findMatchedCatalogProducts({
+        category: 'FERTILIZER',
+        query: ''
+      });
+    }
+
     return res.json({
       success: true,
       isLeafOrPlant: true,
@@ -500,6 +554,7 @@ Respond in valid JSON only with this exact schema:
       crop: aiDiagnosis.cropName || cropName || 'General Crop',
       detectedObject: aiDiagnosis.detectedObject || 'Crop Leaf',
       diagnosis: aiDiagnosis,
+      matchedCatalogProducts: matchedCatalogProducts || [],
       canRequestExpertHelp: true,
       expertHelpServiceType: 'AGRICULTURAL_TECHNICAL_ADVICE',
       disclaimer: 'AI disease & virus detection provides agronomic guidance. Confirm with AgriSmart service team for on-field precision treatment.'

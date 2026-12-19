@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 import { useLanguage, applyGoogleTranslation } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
 import { getAllStates, getDistrictsForState } from '../utils/indiaTerritories';
 import { getPredictiveDiseaseStrings } from '../utils/predictiveDiseaseTranslations';
+import { Product } from '../types';
 import BackButton from '../components/BackButton';
 import {
   Bug,
@@ -27,7 +29,11 @@ import {
   Droplets,
   Wind,
   Gauge,
-  Sprout
+  Sprout,
+  Store,
+  ShoppingCart,
+  Check,
+  TestTube
 } from 'lucide-react';
 
 const COMMON_CROPS = [
@@ -62,6 +68,7 @@ interface DiseaseDetectionProps {
 
 const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disease' }) => {
   const { user } = useAuth();
+  const { addToCart } = useCart();
   const { requireLogin } = useLoginPrompt();
   const { language } = useLanguage();
   const st = getPredictiveDiseaseStrings(language);
@@ -83,6 +90,9 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>('image/jpeg');
   const [diagnosis, setDiagnosis] = useState<any | null>(null);
+  const [matchedCatalogProducts, setMatchedCatalogProducts] = useState<Product[]>([]);
+  const [addedProductIds, setAddedProductIds] = useState<string[]>([]);
+  const [requestingProductName, setRequestingProductName] = useState<string | null>(null);
   const [notLeafInfo, setNotLeafInfo] = useState<{ detectedObject?: string; message?: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -278,6 +288,7 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
 
       if (data.isLeafOrPlant === false) {
         setDiagnosis(null);
+        setMatchedCatalogProducts([]);
         setNotLeafInfo({
           detectedObject: data.detectedObject || 'Non-plant item',
           message: data.message
@@ -285,6 +296,7 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
       } else if (data.diagnosis) {
         setNotLeafInfo(null);
         setDiagnosis(data.diagnosis);
+        setMatchedCatalogProducts(Array.isArray(data.matchedCatalogProducts) ? data.matchedCatalogProducts : []);
       } else {
         throw new Error(data.message || 'Diagnosis failed.');
       }
@@ -335,6 +347,59 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
     if (detectedCrop) setPredCrop(detectedCrop);
     setActiveTab('predictive');
     await handleRunPredictiveAnalytics(undefined, detectedCrop);
+  };
+
+  const handleAddCatalogProductToCart = (prod: Product) => {
+    if (!requireLogin('add treatment product to AgriSmart cart', 'FARMER')) return;
+    addToCart(prod, 1);
+    setAddedProductIds((prev) => [...prev, prod._id]);
+    setTimeout(() => {
+      setAddedProductIds((prev) => prev.filter((id) => id !== prod._id));
+    }, 2000);
+  };
+
+  const handleRequestProductFromAgriShop = async (recProd: any) => {
+    if (!requireLogin('request treatment products from AgriSmart Agri-Shops', 'FARMER')) return;
+    setRequestingProductName(recProd.name);
+    try {
+      const token = localStorage.getItem('agrismart_token');
+      const payload = {
+        requestType: 'FERTILIZER',
+        items: [
+          {
+            title: recProd.name,
+            category: recProd.category || 'PESTICIDE',
+            quantity: 1,
+            packSize: recProd.dosage || 'Standard Pack',
+            unitPrice: 0
+          }
+        ],
+        totalAmount: 0,
+        location: {
+          village: user?.village || '',
+          mandal: user?.mandal || '',
+          district: user?.district || predDistrict || 'Guntur',
+          state: user?.state || predState || 'Andhra Pradesh'
+        },
+        userNotes: `Disease Treatment Input Request (${diagnosis?.diseaseName || cropName}): ${recProd.name} — ${recProd.dosage || ''}`
+      };
+
+      const res = await fetch('/api/requests', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Failed to submit Agri-Shop request');
+      navigate(`/requests/${data.data._id}`);
+    } catch (err: any) {
+      alert(err.message || 'Failed to connect to AgriSmart Agri-Shop');
+    } finally {
+      setRequestingProductName(null);
+    }
   };
 
   const handleRequestExpertHelp = async () => {
@@ -782,6 +847,112 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
                   <p className="text-[#475569] leading-relaxed">{diagnosis.recommendedAction}</p>
                 </div>
               )}
+
+              {/* Recommended Treatment Products & Connected Agri-Shops */}
+              <div className="bg-emerald-950 text-white p-6 rounded-3xl space-y-5 border border-emerald-700/50 shadow-lg">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <h3 className="font-black text-sm sm:text-base flex items-center gap-2 text-white">
+                      <Store className="w-5 h-5 text-amber-400" aria-hidden="true" />
+                      <span>{st.recProductsTitle}</span>
+                    </h3>
+                    <p className="text-xs text-emerald-100/80">{st.recProductsSubtitle}</p>
+                  </div>
+
+                  <Link
+                    to="/fertilizers"
+                    className="bg-amber-400 hover:bg-amber-300 text-gray-950 font-black px-4 py-3 rounded-2xl text-xs shadow-md transition inline-flex items-center justify-center gap-2 shrink-0"
+                  >
+                    <TestTube className="w-4 h-4" aria-hidden="true" />
+                    <span>🧪 {st.openFertilizersBtn}</span>
+                  </Link>
+                </div>
+
+                {Array.isArray(diagnosis.recommendedProducts) && diagnosis.recommendedProducts.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {diagnosis.recommendedProducts.map((rec: any, idx: number) => {
+                      const isSending = requestingProductName === rec.name;
+                      return (
+                        <div key={idx} className="bg-emerald-900/60 border border-emerald-700/60 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                          <div className="space-y-1.5">
+                            <span className="text-[10px] font-black uppercase bg-emerald-800 text-emerald-200 px-2.5 py-0.5 rounded-full inline-block">
+                              {rec.category || 'PESTICIDE'}
+                            </span>
+                            <h4 className="text-xs sm:text-sm font-black text-white leading-snug">{rec.name}</h4>
+                            {rec.activeIngredient && (
+                              <p className="text-[11px] text-emerald-200/90 font-medium">{rec.activeIngredient}</p>
+                            )}
+                            {rec.dosage && (
+                              <p className="text-[11px] text-amber-300 font-bold">
+                                {st.dosageLabel}: {rec.dosage}
+                              </p>
+                            )}
+                            {rec.purpose && (
+                              <p className="text-[11px] text-emerald-100/75 leading-relaxed">{rec.purpose}</p>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRequestProductFromAgriShop(rec)}
+                            disabled={isSending}
+                            className="w-full bg-[#16A34A] hover:bg-emerald-500 text-white font-black py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <Store className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{isSending ? st.requestingAgriShopBtn : st.requestAgriShopBtn}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {matchedCatalogProducts.length > 0 && (
+                  <div className="space-y-2.5 pt-2 border-t border-emerald-800/80">
+                    <span className="text-xs font-black text-emerald-200 block">{st.agriShopCatalogTitle}:</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {matchedCatalogProducts.map((item) => {
+                        const isAdded = addedProductIds.includes(item._id);
+                        return (
+                          <div
+                            key={item._id}
+                            className="bg-emerald-900/50 border border-emerald-700/60 rounded-2xl p-3.5 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <span className="text-[10px] font-bold text-amber-300 uppercase block">{item.brand}</span>
+                              <p className="text-xs font-black text-white truncate">{item.name}</p>
+                              <p className="text-xs font-bold text-emerald-300">
+                                ₹{item.price} <span className="text-emerald-200/70 font-normal">/ {item.packSize}</span>
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleAddCatalogProductToCart(item)}
+                              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition ${
+                                isAdded
+                                  ? 'bg-emerald-500 text-white'
+                                  : 'bg-white text-emerald-950 hover:bg-emerald-100'
+                              }`}
+                            >
+                              {isAdded ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{st.addedToCartBtn}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{st.addToCartBtn}</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* Expert Help Dispatch */}
               <div className="bg-[#101828] text-white p-6 rounded-3xl space-y-3">

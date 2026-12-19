@@ -38,6 +38,15 @@ export interface PredictiveDiseaseStrings {
   expertDesc: string;
   expertBtn: string;
   expertSubmitting: string;
+  recProductsTitle: string;
+  recProductsSubtitle: string;
+  dosageLabel: string;
+  requestAgriShopBtn: string;
+  requestingAgriShopBtn: string;
+  openFertilizersBtn: string;
+  agriShopCatalogTitle: string;
+  addToCartBtn: string;
+  addedToCartBtn: string;
   // Predictive Analytics tab
   predIntroTitle: string;
   predIntroDesc: string;
@@ -115,6 +124,15 @@ const en: PredictiveDiseaseStrings = {
   expertDesc: 'For severe infestations or drone spraying, dispatch an AgriSmart verified agricultural service specialist to your field.',
   expertBtn: 'Dispatch AgriSmart Service Specialist',
   expertSubmitting: 'Submitting Request...',
+  recProductsTitle: 'Recommended Treatment Products & Connected Agri-Shops',
+  recProductsSubtitle: 'Order treatment fertilizers, fungicides & pesticides directly via verified AgriSmart Agri-Shops in your district.',
+  dosageLabel: 'Dosage',
+  requestAgriShopBtn: 'Request via Agri-Shop',
+  requestingAgriShopBtn: 'Sending to Agri-Shop...',
+  openFertilizersBtn: 'Open Fertilizers & Inputs Store',
+  agriShopCatalogTitle: 'Available in Verified AgriSmart Agri-Shops',
+  addToCartBtn: 'Add to Cart',
+  addedToCartBtn: 'Added',
   predIntroTitle: 'Weather-Aware Outbreak, Yield & Mandi Forecast',
   predIntroDesc: 'Predicts upcoming 7-14 day pest/fungal outbreaks, yield outlook, safe spraying windows, and mandi price trends using live district telemetry.',
   predDistrictLabel: 'District / Station',
@@ -189,6 +207,15 @@ const te: PredictiveDiseaseStrings = {
   expertDesc: 'తీవ్రమైన తెగుళ్లు లేదా డ్రోన్ స్ప్రేయింగ్ కోసం AgriSmart నిపుణుడిని పొలానికి పిలవండి.',
   expertBtn: 'AgriSmart నిపుణుడిని పంపండి',
   expertSubmitting: 'అభ్యర్థన పంపుతున్నాము...',
+  recProductsTitle: 'సిఫార్సు చేసిన మందులు, ఎరువులు & అగ్రి-షాప్ కనెక్షన్',
+  recProductsSubtitle: 'మీ జిల్లాలోని AgriSmart ధృవీకరించబడిన అగ్రి-షాపుల ద్వారా వెంటనే ఎరువులు & తెగుళ్ల మందులను ఆర్డర్ చేయండి.',
+  dosageLabel: 'మోతాదు',
+  requestAgriShopBtn: 'అగ్రి-షాప్ ద్వారా అభ్యర్థించండి',
+  requestingAgriShopBtn: 'అగ్రి-షాప్‌కు పంపుతున్నాము...',
+  openFertilizersBtn: 'ఎరువులు & మందుల స్టోర్ తెరవండి',
+  agriShopCatalogTitle: 'AgriSmart అగ్రి-షాపులలో అందుబాటులో ఉన్న ఉత్పత్తులు',
+  addToCartBtn: 'కార్ట్‌లో వేయండి',
+  addedToCartBtn: 'జతచేయబడింది',
   predIntroTitle: 'వాతావరణ ఆధారిత తెగుళ్ల అంచనా, దిగుబడి & మార్కెట్ ధరలు',
   predIntroDesc: 'మీ జిల్లా లైవ్ వాతావరణం ద్వారా రాబోయే 7-14 రోజుల తెగుళ్ల ప్రమాదం, స్ప్రేయింగ్ సమయం, దిగుబడి & మండి ధర అంచనాను చూపుతుంది.',
   predDistrictLabel: 'జిల్లా',
@@ -248,6 +275,15 @@ const hi: PredictiveDiseaseStrings = {
   timelineTitle: 'दिन-प्रतिदिन सुधार कार्य योजना',
   checkPredictiveBtn: 'इस फसल का 14-दिन जोखिम व भाव देखें',
   expertBtn: 'AgriSmart विशेषज्ञ को बुलाएं',
+  recProductsTitle: 'अनुशंसित उपचार उत्पाद एवं एग्री-शॉप कनेक्शन',
+  recProductsSubtitle: 'अपने जिले के सत्यापित AgriSmart एग्री-शॉप से तुरंत खाद, कीटनाशक और फफूंदनाशी मंगाएं।',
+  dosageLabel: 'खुराक',
+  requestAgriShopBtn: 'एग्री-शॉप से मंगाएं',
+  requestingAgriShopBtn: 'एग्री-शॉप को भेजा जा रहा है...',
+  openFertilizersBtn: 'उर्वरक और कृषि स्टोर खोलें',
+  agriShopCatalogTitle: 'AgriSmart एग्री-शॉप में उपलब्ध उत्पाद',
+  addToCartBtn: 'कार्ट में जोड़ें',
+  addedToCartBtn: 'जोड़ा गया',
   predIntroTitle: 'मौसम आधारित रोग पूर्वानुमान, उपज व मंडी भाव अनुमान',
   predDistrictLabel: 'जिला',
   predStateLabel: 'राज्य',
