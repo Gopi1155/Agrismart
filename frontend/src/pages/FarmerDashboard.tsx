@@ -24,7 +24,8 @@ import {
   Send,
   Headphones,
   CheckCircle2,
-  ScanLine
+  ScanLine,
+  Activity
 } from 'lucide-react';
 
 const FarmerDashboard: React.FC = () => {
@@ -328,8 +329,8 @@ const FarmerDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* 🌟 Prototype Screen 6 Quick Action Icons (Mandi, Weather, Crop Guide, AI Assistant, Product Scanner) */}
-      <div className={`grid grid-cols-2 ${isAuthenticated ? 'sm:grid-cols-5' : 'sm:grid-cols-4'} gap-3`}>
+      {/* 🌟 Prototype Screen 6 Quick Action Icons (Mandi, Weather, Crop Guide, AI Pathology, Predictive, Product Scanner) */}
+      <div className={`grid grid-cols-2 ${isAuthenticated ? 'sm:grid-cols-3 lg:grid-cols-6' : 'sm:grid-cols-5'} gap-3`}>
         <Link
           to="/mandi-prices"
           className="bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-sm hover:border-[#16A34A] hover:shadow-md transition flex flex-col items-center text-center space-y-2 group"
@@ -374,6 +375,16 @@ const FarmerDashboard: React.FC = () => {
             <Sparkles className="w-6 h-6" />
           </div>
           <span className="text-xs font-black text-[#101828] group-hover:text-purple-600">{t('disease_detect')}</span>
+        </Link>
+
+        <Link
+          to="/predictive-analytics"
+          className="bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-sm hover:border-blue-500 hover:shadow-md transition flex flex-col items-center text-center space-y-2 group"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center group-hover:scale-105 transition">
+            <Activity className="w-6 h-6" />
+          </div>
+          <span className="text-xs font-black text-[#101828] group-hover:text-blue-700">{t('predictive_analytics')}</span>
         </Link>
 
         <Link
@@ -532,7 +543,7 @@ const FarmerDashboard: React.FC = () => {
             </div>
           </Link>
 
-          {/* Card 7: Disease Detection */}
+          {/* Card 7: Advanced Disease Detection */}
           <Link
             to="/disease-detection"
             className="bg-white p-6 rounded-3xl border border-agri-100 shadow-sm hover:shadow-lg hover:border-agri-500 transition transform hover:-translate-y-1 space-y-3 group"
@@ -543,7 +554,7 @@ const FarmerDashboard: React.FC = () => {
             <div>
               <h3 className="text-lg font-black text-gray-900">7. {t('disease_detect')}</h3>
               <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                Upload leaf image &rarr; AI Diagnosis &rarr; Symptoms &rarr; Expert service request.
+                Live leaf scan &rarr; Severity &amp; Spread Risk &rarr; Day-by-day recovery plan.
               </p>
             </div>
             <div className="pt-2 flex items-center text-xs font-black text-agri-700 space-x-1">
@@ -573,6 +584,31 @@ const FarmerDashboard: React.FC = () => {
             </div>
             <div className="pt-2 flex items-center text-xs font-black text-amber-700 space-x-1">
               <span>{t('product_scanner')}</span>
+              <ChevronRight className="w-4 h-4" />
+            </div>
+          </Link>
+
+          {/* Card 9: Predictive Analytics & Outbreak Forecast */}
+          <Link
+            to="/predictive-analytics"
+            className="bg-white p-6 rounded-3xl border border-agri-100 shadow-sm hover:shadow-lg hover:border-blue-500 transition transform hover:-translate-y-1 space-y-3 group"
+          >
+            <div className="w-14 h-14 bg-blue-100 text-blue-700 rounded-2xl flex items-center justify-center text-3xl group-hover:scale-110 transition">
+              🧬
+            </div>
+            <div>
+              <div className="flex items-center space-x-1.5 flex-wrap gap-1 mb-1">
+                <span className="text-[10px] bg-blue-100 text-blue-900 font-extrabold px-2 py-0.5 rounded-full border border-blue-300">
+                  📊 14-Day AI Forecast
+                </span>
+              </div>
+              <h3 className="text-lg font-black text-gray-900">9. {t('predictive_analytics')}</h3>
+              <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                Predict pest outbreaks, safe spray windows, crop yield &amp; mandi price trends using live weather.
+              </p>
+            </div>
+            <div className="pt-2 flex items-center text-xs font-black text-blue-700 space-x-1">
+              <span>{t('predictive_analytics')}</span>
               <ChevronRight className="w-4 h-4" />
             </div>
           </Link>

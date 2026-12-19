@@ -128,6 +128,7 @@ const AppContent: React.FC = () => {
           <Route path="/services" element={<ProtectedRoute allowGuest><ServicesPage /></ProtectedRoute>} />
           <Route path="/crop-recommendation" element={<ProtectedRoute allowGuest><CropRecommendation /></ProtectedRoute>} />
           <Route path="/disease-detection" element={<ProtectedRoute allowGuest><DiseaseDetection /></ProtectedRoute>} />
+          <Route path="/predictive-analytics" element={<ProtectedRoute allowGuest><DiseaseDetection initialTab="predictive" /></ProtectedRoute>} />
           <Route path="/product-scanner" element={<ProtectedRoute allowGuest><ProductScanner /></ProtectedRoute>} />
           <Route path="/aquaculture" element={<ProtectedRoute allowGuest allowedRoles={['AQUACULTURE_PROVIDER', 'AQUACULTURE']}><AquacultureDashboard /></ProtectedRoute>} />
 

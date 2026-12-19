@@ -4,6 +4,39 @@ const fs = require('fs');
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const { memoryStore } = require('../config/db');
+const weatherController = require('./weatherController');
+const mandiController = require('./mandiController');
+
+const invokeInternalController = (fn, req) =>
+  new Promise((resolve) => {
+    const res = {
+      statusCode: 200,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json(payload) {
+        resolve({ status: this.statusCode, data: payload });
+      }
+    };
+    Promise.resolve(fn(req, res)).catch(() => resolve({ status: 500, data: null }));
+  });
+
+const AI_LANGUAGE_NAMES = {
+  en: 'English',
+  te: 'Telugu (తెలుగు)',
+  hi: 'Hindi (हिन्दी)',
+  ta: 'Tamil (தமிழ்)',
+  kn: 'Kannada (ಕನ್ನಡ)',
+  ml: 'Malayalam (മലയാളം)',
+  mr: 'Marathi (मराठी)',
+  bn: 'Bengali (বাংলা)',
+  gu: 'Gujarati (ગુજરાતી)',
+  pa: 'Punjabi (ਪੰਜਾਬੀ)',
+  or: 'Odia (ଓଡ଼ିଆ)',
+  as: 'Assamese (অসমীয়া)',
+  ur: 'Urdu (اردو)'
+};
 
 // Multi-model Gemini caller with priority order and visual image analysis support
 async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg') {
@@ -284,12 +317,21 @@ Respond with JSON only matching this schema:
   }
 };
 
-// @desc    AI Crop Disease & Virus Detection
+// @desc    AI Advanced Crop Disease, Severity & Pathology Detection
 // @route   POST /api/ai/disease-detection
-// @access  Public
+// @access  Private
 exports.detectDisease = async (req, res) => {
   try {
-    let { cropName, imageBase64, mimeType, notes } = req.body || {};
+    let {
+      cropName,
+      imageBase64,
+      mimeType,
+      notes,
+      growthStage = '',
+      district = '',
+      state = '',
+      language = 'en'
+    } = req.body || {};
 
     if (req.file && fs.existsSync(req.file.path)) {
       try {
@@ -300,14 +342,32 @@ exports.detectDisease = async (req, res) => {
       }
     }
 
-    const apiKey = process.env.AI_API_KEY;
+    const langCode = String(language || 'en').trim().toLowerCase();
+    const targetLanguageName = AI_LANGUAGE_NAMES[langCode] || 'English';
 
+    // Pull live district microclimate when available for weather-aware pathology & spread risk
+    let liveWeather = null;
+    if (district) {
+      const wRes = await invokeInternalController(weatherController.getWeather, {
+        query: { district, state }
+      });
+      if (wRes?.data?.success && wRes.data.weather) {
+        liveWeather = wRes.data.weather;
+      }
+    }
+
+    const weatherContext = liveWeather
+      ? `District Microclimate (${district}): ${liveWeather.temp}°C, ${liveWeather.condition}, Humidity ${liveWeather.humidity}, Wind ${liveWeather.windSpeed}`
+      : 'District Microclimate: Not provided';
+
+    const apiKey = process.env.AI_API_KEY;
     let aiDiagnosis = null;
 
     if (apiKey) {
       const hasImage = Boolean(imageBase64 && typeof imageBase64 === 'string');
 
-      const prompt = `You are an expert plant pathologist, botanist, agronomist, and crop disease & virus specialist for Indian and global agriculture.
+      const prompt = `You are a senior agricultural plant pathologist, entomologist, and precision crop diagnostics specialist.
+Target Output Language: **${targetLanguageName}** (code: ${langCode})
 
 CRITICAL MANDATORY INSTRUCTION - SUBJECT VERIFICATION:
 ${hasImage ? `1. FIRST, CAREFULLY EXAMINE THE ATTACHED IMAGE.
@@ -315,40 +375,53 @@ Determine whether the image actually depicts an agricultural crop, plant, leaf, 
 If the image is NOT a plant, leaf, or agricultural crop (for example: it is a paper notebook, book, handwritten notes/index, document, human, animal, furniture, vehicle, electronics, room, screenshot, or other non-plant object):
 You MUST set:
 "isLeafOrPlant": false
-"detectedObject": "<Accurately name what the image depicts, e.g. 'Paper notebook with handwritten notes', 'Document / Index page', 'Human', 'Vehicle', etc.>"
-"rejectionReason": "The uploaded photo is not a plant or crop leaf. Please upload a clear photo of an affected plant leaf or crop for disease diagnosis."
+"detectedObject": "<what is actually in the image, written in ${targetLanguageName}>"
+"rejectionReason": "<Clear message written ONLY in ${targetLanguageName} explaining the photo is not a crop/leaf and asking for a clear photo of the affected leaf>"
 "diseaseName": "NOT_A_PLANT_OR_LEAF"
-DO NOT invent or guess a plant disease for non-plant objects under any circumstances!` : `(No image attached; diagnose based on described symptoms).`}
+DO NOT invent or guess a plant disease for non-plant objects under any circumstances!` : `(No image attached; diagnose from crop "${cropName || 'General'}", growth stage "${growthStage || 'Active'}", symptoms "${notes || 'General inspection'}", and microclimate).`}
 
 2. ONLY IF "isLeafOrPlant" IS TRUE (or no image attached):
-- Identify the crop name: ${cropName ? cropName : 'Determine from the leaf image if visible'}
-- Diagnose the disease, virus, pest vector, bacterial blight, fungal infection, nutrient deficiency, or confirm if the plant is healthy.
-- Provide key identified symptoms, prevention steps, chemical treatments (with exact dosages/L), and organic remedies.
+- Crop: ${cropName ? cropName : 'Determine from the leaf image if visible'}
+- Growth Stage: ${growthStage || 'Not specified'}
+- Observed Symptoms: ${notes || 'Examine image lesions/discoloration'}
+- ${weatherContext}
+- Provide BOTH core pathology diagnosis AND advanced severity, spread risk under local weather, lookalike differential checks, nutrient deficiency check, and a step-by-step recovery timeline.
+- STRICT LANGUAGE RULE: Write ALL text values strictly in **${targetLanguageName}** (keep enum codes severityLevel in {MILD, MODERATE, SEVERE, CRITICAL, HEALTHY} and spreadRisk in {LOW, MEDIUM, HIGH}, plus numbers/units like 96%, 0.6g/L, and JSON keys in English).
 
-Respond in valid JSON only with this schema:
+Respond in valid JSON only with this exact schema:
 {
   "isLeafOrPlant": true,
-  "detectedObject": "<Identified subject, e.g. 'Chilli Plant Leaf' or 'Notebook with handwritten text'>",
-  "rejectionReason": "<Explanation if isLeafOrPlant is false, otherwise null>",
-  "cropName": "<Detected or provided crop name>",
-  "diseaseName": "<Specific Disease / Virus / Pest Name OR 'Healthy Plant' OR 'NOT_A_PLANT_OR_LEAF'>",
+  "detectedObject": "<Identified subject in ${targetLanguageName}>",
+  "rejectionReason": null,
+  "cropName": "<Crop name in ${targetLanguageName}>",
+  "diseaseName": "<Specific Disease / Virus / Pest Name OR Healthy Plant in ${targetLanguageName}>",
   "confidence": "<e.g. 96%>",
-  "pathogenType": "<Virus / Fungal / Bacterial / Pest Vector / Physiological / Not Applicable>",
-  "symptoms": ["<Identified symptom 1>", "<Symptom 2>", "<Symptom 3>"],
-  "prevention": ["<Prevention step 1>", "<Step 2>", "<Step 3>"],
-  "recommendedAction": "<Guidance for the farmer>",
-  "chemicalTreatment": "<Recommended chemical pesticide/fungicide/insecticide and dosage per liter>",
-  "organicTreatment": "<Organic / biological remedy, e.g. neem oil, trichoderma>"
+  "pathogenType": "<Virus / Fungal / Bacterial / Pest Vector / Physiological / Nutrient Deficiency in ${targetLanguageName}>",
+  "severityLevel": "MILD | MODERATE | SEVERE | CRITICAL | HEALTHY",
+  "severityScore": 65,
+  "spreadRisk": "LOW | MEDIUM | HIGH",
+  "spreadReason": "<How local humidity/temperature affects spread speed in ${targetLanguageName}>",
+  "symptoms": ["<Symptom 1 in ${targetLanguageName}>", "<Symptom 2>", "<Symptom 3>"],
+  "differentialDiagnoses": ["<Lookalike disease/pest ruled out or monitored 1 in ${targetLanguageName}>", "<Lookalike 2>"],
+  "nutritionDeficiencyCheck": "<Check for N/P/K/Zn/Mg/Fe deficiency lookalikes in ${targetLanguageName}>",
+  "prevention": ["<Prevention step 1 in ${targetLanguageName}>", "<Step 2>", "<Step 3>"],
+  "recommendedAction": "<Immediate guidance in ${targetLanguageName}>",
+  "chemicalTreatment": "<Exact chemical pesticide/fungicide and dosage per liter in ${targetLanguageName}>",
+  "organicTreatment": "<Organic / biological remedy in ${targetLanguageName}>",
+  "treatmentTimeline": [
+    { "day": "<Day 1 in ${targetLanguageName}>", "action": "<Immediate isolation & treatment in ${targetLanguageName}>" },
+    { "day": "<Day 3-5 in ${targetLanguageName}>", "action": "<Follow-up check / booster spray in ${targetLanguageName}>" },
+    { "day": "<Day 10-14 in ${targetLanguageName}>", "action": "<New leaf recovery & nutrition check in ${targetLanguageName}>" }
+  ]
 }`;
 
       const aiResult = await callGeminiAi(prompt, imageBase64, mimeType);
       if (aiResult && aiResult.data) {
-        // If the uploaded image was rejected as not a leaf/plant
         if (aiResult.data.isLeafOrPlant === false || aiResult.data.diseaseName === 'NOT_A_PLANT_OR_LEAF') {
           return res.json({
             success: true,
             isLeafOrPlant: false,
-            detectedObject: aiResult.data.detectedObject || 'Non-plant object (Paper / Document)',
+            detectedObject: aiResult.data.detectedObject || 'Non-plant object',
             message: aiResult.data.rejectionReason || 'The uploaded photo was identified as non-plant material. Please upload a clear photo of an affected crop leaf or stem.',
             source: `GEMINI_AI_VISION (${aiResult.modelUsed})`
           });
@@ -358,6 +431,7 @@ Respond in valid JSON only with this schema:
           aiDiagnosis = {
             ...aiResult.data,
             isLeafOrPlant: true,
+            weatherContext: liveWeather,
             source: `GEMINI_AI_VISION (${aiResult.modelUsed})`
           };
         }
@@ -367,7 +441,6 @@ Respond in valid JSON only with this schema:
     // Fallback to agronomic knowledge base ONLY if no image was rejected and AI failed
     if (!aiDiagnosis) {
       if (imageBase64) {
-        // If an image was uploaded but Gemini was unreachable or couldn't parse it
         return res.json({
           success: false,
           isLeafOrPlant: false,
@@ -375,14 +448,17 @@ Respond in valid JSON only with this schema:
         });
       }
 
-      let result = diseaseKnowledgeBase.find(d => 
+      let result = diseaseKnowledgeBase.find(d =>
         (cropName && d.crop.toLowerCase().includes(cropName.toLowerCase())) ||
         (notes && d.keywords.some(k => notes.toLowerCase().includes(k)))
       );
 
       if (!result) {
-        result = diseaseKnowledgeBase[0]; // default
+        result = diseaseKnowledgeBase[0];
       }
+
+      const humVal = parseInt(String(liveWeather?.humidity || '65'), 10) || 65;
+      const computedSpreadRisk = humVal >= 75 ? 'HIGH' : humVal >= 55 ? 'MEDIUM' : 'LOW';
 
       aiDiagnosis = {
         isLeafOrPlant: true,
@@ -391,11 +467,28 @@ Respond in valid JSON only with this schema:
         diseaseName: result.diseaseName,
         confidence: result.confidence,
         pathogenType: result.pathogenType || (result.diseaseName.toLowerCase().includes('virus') ? 'Virus' : 'Fungal'),
+        severityLevel: 'MODERATE',
+        severityScore: 58,
+        spreadRisk: computedSpreadRisk,
+        spreadReason: liveWeather
+          ? `Live ${district} humidity (${liveWeather.humidity}) & ${liveWeather.temp}°C favor ${computedSpreadRisk.toLowerCase()} pathogen spread.`
+          : 'Moderate field humidity favors gradual spread if left untreated.',
+        differentialDiagnoses: [
+          'Check underside of leaves for whiteflies, mites, or thrips feeding scars.',
+          'Rule out early Nitrogen / Zinc deficiency if yellowing starts uniformly on older leaves.'
+        ],
+        nutritionDeficiencyCheck: 'Verify uniform leaf chlorosis vs patchy lesions; supplement foliar micronutrients if new flushes pale.',
         symptoms: result.symptoms,
         prevention: result.prevention,
         recommendedAction: result.recommendedAction,
         chemicalTreatment: result.chemicalTreatment || 'Apply recommended broad-spectrum fungicide / bactericide per agronomist dosage.',
         organicTreatment: result.organicTreatment || 'Spray 5ml/L cold-pressed neem oil (10,000 ppm) with mild soap emulsifier.',
+        treatmentTimeline: [
+          { day: 'Day 1 (Immediate)', action: 'Remove heavily infected leaves and apply initial targeted spray during cool evening hours.' },
+          { day: 'Day 4 - 5', action: 'Inspect fresh shoots for lesion arrest; install yellow/blue sticky traps if vectors persist.' },
+          { day: 'Day 10 - 14', action: 'Re-assess canopy recovery and apply balanced foliar nutrition (19-19-19 + micronutrients).' }
+        ],
+        weatherContext: liveWeather,
         source: 'AGRISMART_DISEASE_ENGINE'
       };
     }
@@ -625,22 +718,6 @@ const findMatchedCatalogProducts = async ({ productName = '', brand = '', catego
     .slice(0, 4);
 };
 
-const AI_LANGUAGE_NAMES = {
-  en: 'English',
-  te: 'Telugu (తెలుగు)',
-  hi: 'Hindi (हिन्दी)',
-  ta: 'Tamil (தமிழ்)',
-  kn: 'Kannada (ಕನ್ನಡ)',
-  ml: 'Malayalam (മലയാളം)',
-  mr: 'Marathi (मराठी)',
-  bn: 'Bengali (বাংলা)',
-  gu: 'Gujarati (ગુજરાતી)',
-  pa: 'Punjabi (ਪੰਜਾਬੀ)',
-  or: 'Odia (ଓଡ଼ିଆ)',
-  as: 'Assamese (অসমীয়া)',
-  ur: 'Urdu (اردو)'
-};
-
 const SCANNER_MESSAGES = {
   en: {
     missingInput: 'Please capture/upload a fertilizer or product photo, scan a barcode, or enter a product name.',
@@ -862,6 +939,212 @@ Respond with valid JSON ONLY matching this exact schema:
     });
   } catch (error) {
     console.error('Product scanner error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Predictive Analytics Engine (Weather-Aware Outbreak Risk, Yield & Mandi Price Forecast)
+// @route   POST /api/ai/predictive-analytics
+// @access  Private
+exports.getPredictiveAnalytics = async (req, res) => {
+  try {
+    const {
+      crop = 'Paddy / Rice',
+      district = 'Guntur',
+      state = 'Andhra Pradesh',
+      growthStage = 'Vegetative / Tillering',
+      soilMoisture = 'Adequate',
+      landArea = 2,
+      language = 'en'
+    } = req.body || {};
+
+    const cleanCrop = String(crop || 'Paddy / Rice').trim();
+    const cleanDistrict = String(district || 'Guntur').trim();
+    const cleanState = String(state || 'Andhra Pradesh').trim();
+    const langCode = String(language || 'en').trim().toLowerCase();
+    const targetLanguageName = AI_LANGUAGE_NAMES[langCode] || 'English';
+
+    // 1. Fetch real live district weather & mandi telemetry in parallel
+    const [weatherRes, mandiRes] = await Promise.all([
+      invokeInternalController(weatherController.getWeather, {
+        query: { district: cleanDistrict, state: cleanState }
+      }),
+      invokeInternalController(mandiController.getMandiPrices, {
+        query: { state: cleanState, district: cleanDistrict, crop: cleanCrop.split('/')[0].trim() }
+      })
+    ]);
+
+    const liveWeather = weatherRes?.data?.weather || null;
+    const mandiRows = mandiRes?.data?.data || [];
+    const primaryMandi = mandiRows[0] || null;
+
+    const tempVal = Number(liveWeather?.temp ?? 30);
+    const humidityVal = parseInt(String(liveWeather?.humidity || '68'), 10) || 68;
+    const windVal = parseFloat(String(liveWeather?.windSpeed || '10')) || 10;
+    const condStr = String(liveWeather?.condition || 'Partly Cloudy');
+    const rainActive = /rain|drizzle|thunder|storm|shower/i.test(condStr);
+
+    const apiKey = process.env.AI_API_KEY;
+    let analytics = null;
+
+    if (apiKey) {
+      const prompt = `You are an elite agricultural data scientist, plant epidemiologist, and Indian mandi price forecaster.
+Generate a Predictive Analytics & Early Warning forecast using ONLY the farmer's real inputs and real telemetry below.
+Target Output Language: **${targetLanguageName}** (code: ${langCode})
+
+Farmer Context & Live Telemetry:
+- Crop: ${cleanCrop}
+- Location: ${cleanDistrict}, ${cleanState}
+- Crop Growth Stage: ${growthStage}
+- Field Soil Moisture: ${soilMoisture}
+- Farm Area: ${landArea} Acres
+- LIVE Weather Telemetry: ${liveWeather ? `${tempVal}°C, ${condStr}, Humidity ${humidityVal}%, Wind ${windVal} km/h, Rain/Clouds: ${liveWeather.rainProbability}` : 'Unavailable (use seasonal norms for district)'}
+- LIVE APMC Mandi Data: ${primaryMandi ? `${primaryMandi.commodity} @ ${primaryMandi.market || cleanDistrict}: Modal ₹${primaryMandi.modalPrice}/qtl (Min ₹${primaryMandi.minPrice}, Max ₹${primaryMandi.maxPrice})` : 'No live APMC record returned today for exact crop filter'}
+
+STRICT LANGUAGE RULE:
+Write ALL human-readable sentences, names, reasons, windows, and advice ONLY in **${targetLanguageName}**! Keep enum tokens overallRiskLevel/riskLevel/weatherStressLevel in {LOW, MEDIUM, HIGH}, priceTrend in {RISING, STABLE, SOFTENING}, boolean canSprayNow, numbers/units (%, ₹, °C, km/h, ml/L), and JSON keys in English.
+
+Respond with valid JSON ONLY matching this schema:
+{
+  "overallRiskScore": 62,
+  "overallRiskLevel": "LOW | MEDIUM | HIGH",
+  "weatherTelemetrySummary": "<Concise summary tying live temp/humidity/wind to crop stress in ${targetLanguageName}>",
+  "diseaseOutbreakForecast": [
+    {
+      "name": "<Likely pest or disease for this crop & weather in ${targetLanguageName}>",
+      "riskScore": 74,
+      "riskLevel": "LOW | MEDIUM | HIGH",
+      "peakWindow": "<e.g. Next 5 - 10 days in ${targetLanguageName}>",
+      "triggerCondition": "<Why live humidity/temp triggers it in ${targetLanguageName}>",
+      "preventiveAction": "<Actionable preventive spray/trap with dosage in ${targetLanguageName}>"
+    }
+  ],
+  "yieldForecast": {
+    "estimatedYieldPerAcre": "<Expected yield per acre in ${targetLanguageName}>",
+    "yieldConfidence": "86%",
+    "expectedHarvestWindow": "<Days/month window in ${targetLanguageName}>",
+    "weatherStressLevel": "LOW | MEDIUM | HIGH",
+    "summary": "<Agronomic yield outlook in ${targetLanguageName}>"
+  },
+  "marketPriceForecast": {
+    "currentModalPrice": "${primaryMandi ? `₹${primaryMandi.modalPrice}/qtl` : 'N/A'}",
+    "priceTrend": "RISING | STABLE | SOFTENING",
+    "predicted7DayOutlook": "<7-14 day price range/outlook in ${targetLanguageName}>",
+    "sellingAdvice": "<Practical hold vs sell guidance in ${targetLanguageName}>"
+  },
+  "sprayingAndIrrigationPlan": {
+    "canSprayNow": ${windVal <= 18 && !rainActive},
+    "sprayWindowReason": "<Wind/rain safety reason in ${targetLanguageName}>",
+    "irrigationAdvice": "<Moisture & temperature-based irrigation plan in ${targetLanguageName}>",
+    "next7DaysChecklist": ["<Checklist item 1 in ${targetLanguageName}>", "<Item 2>", "<Item 3>"]
+  }
+}`;
+
+      const aiResult = await callGeminiAi(prompt);
+      if (aiResult && aiResult.data && Array.isArray(aiResult.data.diseaseOutbreakForecast)) {
+        analytics = {
+          ...aiResult.data,
+          source: `GEMINI_PREDICTIVE_AI (${aiResult.modelUsed})`
+        };
+      }
+    }
+
+    // Deterministic telemetry-driven predictive fallback (uses live weather & mandi telemetry)
+    if (!analytics) {
+      const highHum = humidityVal >= 75 || rainActive || /wet|waterlogged/i.test(soilMoisture);
+      const hotDry = tempVal >= 34 && humidityVal <= 50;
+      const riskScore = Math.min(95, Math.max(18, Math.round((humidityVal * 0.55) + (rainActive ? 22 : 0) + (tempVal > 35 ? 12 : 6))));
+      const overallRiskLevel = riskScore >= 70 ? 'HIGH' : riskScore >= 45 ? 'MEDIUM' : 'LOW';
+
+      analytics = {
+        overallRiskScore: riskScore,
+        overallRiskLevel,
+        weatherTelemetrySummary: liveWeather
+          ? `${cleanDistrict}: ${tempVal}°C (${condStr}), Humidity ${humidityVal}%, Wind ${windVal} km/h.`
+          : `Regional baseline for ${cleanDistrict}, ${cleanState} (${growthStage}).`,
+        diseaseOutbreakForecast: [
+          {
+            name: highHum ? `${cleanCrop} Fungal Blight / Leaf Blast Risk` : `${cleanCrop} Sucking Pest (Whitefly / Thrips) Risk`,
+            riskScore,
+            riskLevel: overallRiskLevel,
+            peakWindow: 'Next 5 - 10 days',
+            triggerCondition: highHum
+              ? `Elevated humidity (${humidityVal}%) & ${soilMoisture.toLowerCase()} moisture accelerate fungal spore germination.`
+              : `Warm ${tempVal}°C temperature & ${humidityVal}% humidity encourage vector multiplication.`,
+            preventiveAction: highHum
+              ? 'Ensure field drainage; spray preventive Pseudomonas @ 10g/L or Tricyclazole 75% WP @ 0.6g/L before symptoms spread.'
+              : 'Install 12-15 yellow/blue sticky traps per acre and spray Neem Oil 10,000 ppm @ 3-5 ml/L.'
+          },
+          {
+            name: hotDry ? 'Heat & Evapotranspiration Stress' : 'Root Rot / Nutrient Leaching Risk',
+            riskScore: hotDry ? 64 : Math.max(25, riskScore - 18),
+            riskLevel: hotDry ? 'MEDIUM' : 'LOW',
+            peakWindow: 'Next 7 - 14 days',
+            triggerCondition: hotDry
+              ? `High daytime temperature (${tempVal}°C) increases moisture loss.`
+              : `Moisture level (${soilMoisture}) requires balanced root-zone aeration.`,
+            preventiveAction: hotDry
+              ? 'Schedule light irrigation during early morning or evening and apply organic mulch.'
+              : 'Split Nitrogen/Urea applications instead of a single heavy basal dump.'
+          }
+        ],
+        yieldForecast: {
+          estimatedYieldPerAcre: /paddy|rice/i.test(cleanCrop) ? '24 - 29 Quintals/Acre' : /cotton/i.test(cleanCrop) ? '11 - 14 Quintals/Acre' : '16 - 22 Quintals/Acre',
+          yieldConfidence: liveWeather ? '84%' : '76%',
+          expectedHarvestWindow: /seedling/i.test(growthStage) ? '75 - 110 days' : /flowering/i.test(growthStage) ? '35 - 55 days' : '45 - 75 days',
+          weatherStressLevel: tempVal > 37 || rainActive ? 'HIGH' : tempVal > 33 ? 'MEDIUM' : 'LOW',
+          summary: `Estimated across ${landArea} acre(s) in ${cleanDistrict} factoring current ${growthStage} health and weather stress.`
+        },
+        marketPriceForecast: {
+          currentModalPrice: primaryMandi ? `₹${primaryMandi.modalPrice}/qtl (${primaryMandi.market || cleanDistrict})` : 'Check local APMC yard',
+          priceTrend: primaryMandi && Number(primaryMandi.maxPrice) > Number(primaryMandi.modalPrice) * 1.08 ? 'RISING' : 'STABLE',
+          predicted7DayOutlook: primaryMandi
+            ? `Projected ₹${Math.round(primaryMandi.modalPrice * 0.98)} - ₹${Math.round(primaryMandi.modalPrice * 1.06)}/qtl over next 7-14 days.`
+            : 'Expected steady demand in district mandis over the next 7-14 days.',
+          sellingAdvice: primaryMandi
+            ? 'Compare local APMC modal rate vs moisture/grading readiness before dispatch; dry produce cleanly for top-grade price.'
+            : 'Track AgriSmart daily Mandi rates and schedule transport once moisture drops below safe storage threshold.'
+        },
+        sprayingAndIrrigationPlan: {
+          canSprayNow: windVal <= 18 && !rainActive,
+          sprayWindowReason: rainActive
+            ? `Active rain/drizzle (${condStr}) will wash off sprays — wait for dry 6-hour window.`
+            : windVal > 18
+              ? `Wind speed (${windVal} km/h) is too high for spraying — spray in calm early morning (<15 km/h).`
+              : `Wind (${windVal} km/h) & dry sky are suitable for spraying during early morning or evening.`,
+          irrigationAdvice: /wet|waterlogged/i.test(soilMoisture) || rainActive
+            ? 'Hold irrigation and clear field bunds to drain excess water.'
+            : `Maintain light irrigation matching ${tempVal}°C evapotranspiration and ${growthStage} stage.`,
+          next7DaysChecklist: [
+            `Scout ${cleanCrop} leaf undersides every 2 days at morning.`,
+            'Check district Mandi modal price trend before harvesting/booking transport.',
+            'Keep balanced foliar nutrition ready if weather stress increases.'
+          ]
+        },
+        source: 'AGRISMART_PREDICTIVE_ENGINE'
+      };
+    }
+
+    return res.json({
+      success: true,
+      source: analytics.source,
+      inputs: {
+        crop: cleanCrop,
+        district: cleanDistrict,
+        state: cleanState,
+        growthStage,
+        soilMoisture,
+        landArea
+      },
+      telemetry: {
+        weather: liveWeather,
+        mandiSample: primaryMandi
+      },
+      analytics,
+      disclaimer: 'Predictive analytics combines live OpenWeather telemetry, APMC Mandi trends, and AI agronomy models for decision support.'
+    });
+  } catch (error) {
+    console.error('Predictive analytics error:', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 };
