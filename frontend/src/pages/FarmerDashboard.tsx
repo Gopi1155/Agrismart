@@ -55,7 +55,9 @@ const FarmerDashboard: React.FC = () => {
   );
   const [gpsLoading, setGpsLoading] = useState(false);
 
-  const activeDistrict = selectedDistrict || user?.district || 'Guntur';
+  const hasRegisteredLocation = Boolean(user?.state?.trim() && user?.district?.trim());
+  const activeState = user?.state?.trim() || selectedState;
+  const activeDistrict = user?.district?.trim() || selectedDistrict || 'Guntur';
 
   useEffect(() => {
     if (user?.state) setSelectedState(user.state);
@@ -69,13 +71,13 @@ const FarmerDashboard: React.FC = () => {
 
   useEffect(() => {
     if (isAuthenticated && user) {
-      fetchWeather(activeDistrict, selectedState);
+      fetchWeather(activeDistrict, activeState);
       fetchDistrictSupport(activeDistrict);
     } else {
       setWeather(null);
       setDistrictSupport(null);
     }
-  }, [activeDistrict, selectedState, isAuthenticated, user]);
+  }, [activeDistrict, activeState, isAuthenticated, user]);
 
   const fetchWeather = async (dist: string, st?: string) => {
     try {
@@ -214,7 +216,7 @@ const FarmerDashboard: React.FC = () => {
               </h1>
               {isAuthenticated ? (
                 <p className="text-xs text-[#94A3B8] flex items-center space-x-2">
-                  <span>📍 {[user?.village, user?.mandal, activeDistrict ? `${activeDistrict} District` : null, selectedState ? `(${selectedState})` : null].filter(Boolean).join(', ') || `${activeDistrict} District`}</span>
+                  <span>📍 {[user?.village, user?.mandal, activeDistrict ? `${activeDistrict} District` : null, activeState ? `(${activeState})` : null].filter(Boolean).join(', ') || `${activeDistrict} District`}</span>
                 </p>
               ) : (
                 <p className="text-xs text-[#94A3B8]">
@@ -223,42 +225,48 @@ const FarmerDashboard: React.FC = () => {
               )}
             </div>
 
-            {/* Dynamic State & District Weather Selector (Authenticated Only) */}
+            {/* Dynamic State & District Weather Selector (Fallback only if user has no registered district) */}
             {isAuthenticated && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <select
-                  value={selectedState}
-                  onChange={(e) => {
-                    const newState = e.target.value;
-                    setSelectedState(newState);
-                    const dists = getDistrictsForState(newState);
-                    if (dists.length > 0) {
-                      setSelectedDistrict(dists[0]);
-                      localStorage.setItem('agrismart_selected_district', dists[0]);
-                    }
-                  }}
-                  className="bg-[#1E293B] border border-[#334155] text-white text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#16A34A]"
-                >
-                  {allStates.map((st) => (
-                    <option key={st} value={st}>{st}</option>
-                  ))}
-                </select>
+                {!hasRegisteredLocation && (
+                  <>
+                    <select
+                      aria-label="Select State"
+                      value={selectedState}
+                      onChange={(e) => {
+                        const newState = e.target.value;
+                        setSelectedState(newState);
+                        const dists = getDistrictsForState(newState);
+                        if (dists.length > 0) {
+                          setSelectedDistrict(dists[0]);
+                          localStorage.setItem('agrismart_selected_district', dists[0]);
+                        }
+                      }}
+                      className="bg-[#1E293B] border border-[#334155] text-white text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#16A34A]"
+                    >
+                      {allStates.map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
 
-                <select
-                  value={selectedDistrict}
-                  onChange={(e) => {
-                    setSelectedDistrict(e.target.value);
-                    localStorage.setItem('agrismart_selected_district', e.target.value);
-                  }}
-                  className="bg-[#1E293B] border border-[#334155] text-white text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#16A34A]"
-                >
-                  {!availableDistricts.includes(selectedDistrict) && (
-                    <option value={selectedDistrict}>{selectedDistrict}</option>
-                  )}
-                  {availableDistricts.map((dist) => (
-                    <option key={dist} value={dist}>{dist}</option>
-                  ))}
-                </select>
+                    <select
+                      aria-label="Select District"
+                      value={selectedDistrict}
+                      onChange={(e) => {
+                        setSelectedDistrict(e.target.value);
+                        localStorage.setItem('agrismart_selected_district', e.target.value);
+                      }}
+                      className="bg-[#1E293B] border border-[#334155] text-white text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#16A34A]"
+                    >
+                      {!availableDistricts.includes(selectedDistrict) && (
+                        <option value={selectedDistrict}>{selectedDistrict}</option>
+                      )}
+                      {availableDistricts.map((dist) => (
+                        <option key={dist} value={dist}>{dist}</option>
+                      ))}
+                    </select>
+                  </>
+                )}
 
                 <button
                   type="button"

@@ -228,49 +228,51 @@ const PrivacyPolicy: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-emerald-200/80">
-            <div>
-              <label htmlFor="privacy-state" className="block text-[11px] font-bold text-emerald-950 mb-1 flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-emerald-700" aria-hidden="true" />
-                <span>State</span>
-              </label>
-              <select
-                id="privacy-state"
-                value={selectedState}
-                onChange={(e) => {
-                  const nextState = e.target.value;
-                  setSelectedState(nextState);
-                  const nextDistricts = getDistrictsForState(nextState);
-                  if (nextDistricts.length > 0) setSelectedDistrict(nextDistricts[0]);
-                }}
-                className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              >
-                {allStates.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </div>
+          {!user?.district && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-emerald-200/80">
+              <div>
+                <label htmlFor="privacy-state" className="block text-[11px] font-bold text-emerald-950 mb-1 flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-emerald-700" aria-hidden="true" />
+                  <span>State</span>
+                </label>
+                <select
+                  id="privacy-state"
+                  value={selectedState}
+                  onChange={(e) => {
+                    const nextState = e.target.value;
+                    setSelectedState(nextState);
+                    const nextDistricts = getDistrictsForState(nextState);
+                    if (nextDistricts.length > 0) setSelectedDistrict(nextDistricts[0]);
+                  }}
+                  className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                >
+                  {allStates.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </div>
 
-            <div>
-              <label htmlFor="privacy-district" className="block text-[11px] font-bold text-emerald-950 mb-1 flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-emerald-700" aria-hidden="true" />
-                <span>District</span>
-              </label>
-              <select
-                id="privacy-district"
-                value={selectedDistrict}
-                onChange={(e) => setSelectedDistrict(e.target.value)}
-                className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              >
-                {selectedDistrict && !districts.includes(selectedDistrict) && (
-                  <option value={selectedDistrict}>{selectedDistrict}</option>
-                )}
-                {districts.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
+              <div>
+                <label htmlFor="privacy-district" className="block text-[11px] font-bold text-emerald-950 mb-1 flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-emerald-700" aria-hidden="true" />
+                  <span>District</span>
+                </label>
+                <select
+                  id="privacy-district"
+                  value={selectedDistrict}
+                  onChange={(e) => setSelectedDistrict(e.target.value)}
+                  className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                >
+                  {selectedDistrict && !districts.includes(selectedDistrict) && (
+                    <option value={selectedDistrict}>{selectedDistrict}</option>
+                  )}
+                  {districts.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </section>
     </div>
