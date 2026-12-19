@@ -461,6 +461,13 @@ const UserManagement: React.FC = () => {
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-700 pb-3">
                 <div className="space-y-1">
                   <div className="flex items-center space-x-2 flex-wrap gap-y-1">
+                    {u.avatarUrl && (
+                      <img
+                        src={u.avatarUrl}
+                        alt={u.name}
+                        className="w-9 h-9 rounded-xl object-cover border border-amber-400/50 shrink-0"
+                      />
+                    )}
                     <span className="text-lg font-black text-white">{u.name}</span>
                     <span className="text-xs font-extrabold uppercase bg-slate-700 text-amber-400 px-2.5 py-0.5 rounded-lg border border-slate-600">
                       {(u.role || 'USER').replace(/_/g, ' ')}

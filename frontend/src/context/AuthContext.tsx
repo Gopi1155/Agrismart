@@ -6,6 +6,7 @@ interface AuthContextType {
   token: string | null;
   login: (token: string, user: User) => void;
   logout: () => void;
+  updateUserAvatar: (avatarUrl: string) => void;
   isAuthenticated: boolean;
   isGuest: boolean;
   guestRole: UserRole | null;
@@ -94,6 +95,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('agrismart_guest_role');
   };
 
+  const updateUserAvatar = (avatarUrl: string) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, avatarUrl };
+      localStorage.setItem('agrismart_user', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -101,6 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         login,
         logout,
+        updateUserAvatar,
         isAuthenticated: !!user,
         isGuest: !user && isGuest,
         guestRole,

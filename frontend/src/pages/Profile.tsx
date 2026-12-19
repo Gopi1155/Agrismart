@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, SUPPORTED_LANGUAGES } from '../context/LanguageContext';
 import { UserRole } from '../types';
+import { compressImageFileToDataUrl } from '../utils/imageCompression';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton, { getDashboardPathForRole } from '../components/BackButton';
 import {
@@ -31,7 +32,8 @@ import {
   X,
   Receipt,
   Download,
-  ExternalLink
+  ExternalLink,
+  Camera
 } from 'lucide-react';
 
 interface RoleOption {
@@ -52,9 +54,49 @@ const ALL_ROLES: RoleOption[] = [
 ];
 
 const Profile: React.FC = () => {
-  const { user } = useAuth();
+  const { user, updateUserAvatar } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const location = useLocation();
+  const [avatarUpdating, setAvatarUpdating] = useState(false);
+  const [avatarStatusMsg, setAvatarStatusMsg] = useState('');
+
+  const handleProfilePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !user) return;
+    if (!file.type.startsWith('image/')) {
+      setAvatarStatusMsg('Please choose a valid image file (JPG, PNG, WEBP).');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setAvatarStatusMsg('Profile photo must be under 15 MB.');
+      return;
+    }
+    setAvatarUpdating(true);
+    setAvatarStatusMsg('');
+    try {
+      const encoded = await compressImageFileToDataUrl(file, 600, 0.8);
+      const token = localStorage.getItem('agrismart_token');
+      const res = await fetch('/api/auth/avatar', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ avatarUrl: encoded })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to update profile photo');
+      }
+      updateUserAvatar(encoded);
+      setAvatarStatusMsg('Profile photo updated!');
+    } catch (err: any) {
+      setAvatarStatusMsg(err?.message || 'Could not update profile photo.');
+    } finally {
+      setAvatarUpdating(false);
+    }
+  };
 
   const searchParams = new URLSearchParams(location.search);
   const queryRole = searchParams.get('role') as UserRole | null;
@@ -540,16 +582,58 @@ const Profile: React.FC = () => {
       
       {/* Header */}
       <div className="bg-gradient-to-r from-agri-700 to-agri-800 text-white p-6 sm:p-8 rounded-3xl shadow-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <span className="text-xs bg-amber-400 text-gray-950 font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-            {headerInfo.badge}
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black mt-1">{headerInfo.title}</h1>
-          <p className="text-xs text-green-100">{headerInfo.subtitle}</p>
+        <div className="flex items-center gap-4">
+          <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white/10 border-2 border-amber-300/60 flex items-center justify-center shrink-0 overflow-hidden shadow-lg">
+            {user?.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user.name || activeRoleObj.label}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-3xl sm:text-4xl text-amber-300" aria-hidden="true">
+                {activeRoleObj.icon}
+              </span>
+            )}
+            <span
+              className="absolute bottom-1 right-1 w-7 h-7 rounded-xl bg-slate-950/80 border border-white/25 flex items-center justify-center text-sm shadow"
+              title={activeRoleObj.label}
+            >
+              {activeRoleObj.icon}
+            </span>
+          </div>
+          <div>
+            <span className="text-xs bg-amber-400 text-gray-950 font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+              {headerInfo.badge}
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-black mt-1">{headerInfo.title}</h1>
+            <p className="text-xs text-green-100">{headerInfo.subtitle}</p>
+            {avatarStatusMsg && (
+              <p role="status" className="text-[11px] font-bold text-amber-200 mt-1">
+                {avatarStatusMsg}
+              </p>
+            )}
+          </div>
         </div>
-        <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center text-amber-300 text-2xl shrink-0 border border-white/20 shadow-inner">
-          {activeRoleObj.icon}
-        </div>
+
+        {user && (
+          <label
+            htmlFor="profile-avatar-upload"
+            className="bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold px-4 py-2 rounded-2xl text-xs cursor-pointer inline-flex items-center gap-1.5 shadow shrink-0 transition"
+          >
+            <Camera className="w-4 h-4 text-amber-300" aria-hidden="true" />
+            <span>{avatarUpdating ? 'Saving...' : user.avatarUrl ? 'Change Photo' : 'Upload Photo'}</span>
+            <input
+              id="profile-avatar-upload"
+              type="file"
+              accept="image/*"
+              capture="user"
+              disabled={avatarUpdating}
+              onChange={handleProfilePhotoChange}
+              className="sr-only"
+            />
+          </label>
+        )}
       </div>
 
       <AgriSmartBanner />

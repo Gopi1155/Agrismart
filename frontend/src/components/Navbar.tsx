@@ -139,8 +139,12 @@ const Navbar: React.FC = () => {
                   <Link to="/my-requests" title="My AgriSmart Requests" className="p-2 hover:bg-white/10 rounded-full text-amber-400 transition">
                     <ClipboardList className="w-4 h-4" />
                   </Link>
-                  <Link to={`/profile?role=${activeRole || 'FARMER'}`} title={t('profile')} className="p-2 hover:bg-white/10 rounded-full text-emerald-400 hover:text-white transition flex items-center space-x-1">
-                    <UserIcon className="w-4 h-4" />
+                  <Link to={`/profile?role=${activeRole || 'FARMER'}`} title={t('profile')} className="p-2 hover:bg-white/10 rounded-full text-emerald-400 hover:text-white transition flex items-center space-x-1.5">
+                    {user.avatarUrl ? (
+                      <img src={user.avatarUrl} alt={user.name} className="w-5 h-5 rounded-full object-cover border border-emerald-400/60" />
+                    ) : (
+                      <UserIcon className="w-4 h-4" />
+                    )}
                     <span className="text-xs font-bold">{t('profile')}</span>
                   </Link>
                   <button onClick={logout} title="Logout" className="p-2 hover:bg-rose-500/20 rounded-full text-rose-400 transition cursor-pointer">

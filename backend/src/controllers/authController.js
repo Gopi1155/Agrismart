@@ -95,10 +95,19 @@ exports.register = async (req, res) => {
       vehicleNumber,
       drivingLicenseNumber,
       verificationDoc,
+      avatarUrl,
       whatsappNumber,
       whatsappOptIn,
       preferredLanguage
     } = req.body;
+
+    const sanitizeAvatarUrl = (val) => {
+      if (typeof val !== 'string') return '';
+      const trimmed = val.trim();
+      if (!trimmed || trimmed.length > 2000000) return '';
+      return /^(data:image\/|https?:\/\/|\/api\/)/i.test(trimmed) ? trimmed : '';
+    };
+    const cleanAvatarUrl = sanitizeAvatarUrl(avatarUrl);
 
     if (!name || !phone || !password || !role || !state || !district) {
       return res.status(400).json({ success: false, message: 'Please provide all required fields' });
@@ -156,6 +165,7 @@ exports.register = async (req, res) => {
           drivingLicenseNumber: drivingLicenseNumber || '',
           verificationStatus,
           verificationDoc: docName,
+          avatarUrl: cleanAvatarUrl,
           whatsappNumber: (whatsappNumber || cleanPhone).trim(),
           whatsappOptIn: whatsappOptIn !== undefined ? Boolean(whatsappOptIn) : true,
           dailyMandiSubscribed: false,
@@ -215,6 +225,7 @@ exports.register = async (req, res) => {
         drivingLicenseNumber: drivingLicenseNumber || '',
         verificationStatus,
         verificationDoc: docName,
+        avatarUrl: cleanAvatarUrl,
         whatsappNumber: (whatsappNumber || cleanPhone).trim(),
         whatsappOptIn: whatsappOptIn !== undefined ? Boolean(whatsappOptIn) : true,
         dailyMandiSubscribed: false,
@@ -270,6 +281,7 @@ exports.register = async (req, res) => {
         drivingLicenseNumber: user.drivingLicenseNumber,
         verificationStatus: user.verificationStatus,
         verificationDoc: user.verificationDoc,
+        avatarUrl: user.avatarUrl || '',
         whatsappNumber: user.whatsappNumber || user.phone,
         whatsappOptIn: user.whatsappOptIn !== false,
         isDistrictAdmin: Boolean(user.isDistrictAdmin),
@@ -430,6 +442,7 @@ exports.login = async (req, res) => {
         drivingLicenseNumber: user.drivingLicenseNumber || '',
         verificationStatus: user.verificationStatus,
         verificationDoc: user.verificationDoc,
+        avatarUrl: user.avatarUrl || '',
         whatsappNumber: user.whatsappNumber || user.phone,
         whatsappOptIn: user.whatsappOptIn !== false,
         isDistrictAdmin: Boolean(user.isDistrictAdmin),
@@ -532,6 +545,50 @@ exports.updateLanguage = async (req, res) => {
     });
   } catch (error) {
     console.error('Update language error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Update user profile avatar photo
+// @route   PUT /api/auth/avatar
+// @access  Private
+exports.updateAvatar = async (req, res) => {
+  try {
+    const rawAvatar = typeof req.body?.avatarUrl === 'string' ? req.body.avatarUrl.trim() : '';
+    if (rawAvatar && (rawAvatar.length > 2000000 || !/^(data:image\/|https?:\/\/|\/api\/)/i.test(rawAvatar))) {
+      return res.status(400).json({ success: false, message: 'Invalid profile photo format or image is too large.' });
+    }
+
+    let updatedUser = null;
+    if (mongoose.connection.readyState === 1) {
+      try {
+        updatedUser = await withDbTimeout(
+          User.findByIdAndUpdate(
+            req.user.id,
+            { avatarUrl: rawAvatar },
+            { new: true }
+          ).select('-password'),
+          5000
+        );
+      } catch (err) {
+        console.warn('⚠️ MongoDB avatar update warning:', err.message);
+      }
+    }
+
+    const memUser = memoryStore.users.find((u) => String(u._id || u.id) === String(req.user.id));
+    if (memUser) {
+      memUser.avatarUrl = rawAvatar;
+      if (!updatedUser) updatedUser = memUser;
+    }
+
+    return res.json({
+      success: true,
+      message: rawAvatar ? 'Profile photo updated successfully.' : 'Profile photo removed.',
+      avatarUrl: rawAvatar,
+      user: updatedUser
+    });
+  } catch (error) {
+    console.error('Update avatar error:', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 };

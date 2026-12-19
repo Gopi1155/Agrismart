@@ -5,8 +5,9 @@ import { useLanguage } from '../context/LanguageContext';
 import { UserRole } from '../types';
 import { getRoleBgImage } from '../utils/roleMedia';
 import { ALL_INDIA_STATES } from '../utils/indiaTerritories';
+import { compressImageFileToDataUrl } from '../utils/imageCompression';
 import SpeechMicButton from '../components/SpeechMicButton';
-import { ShieldCheck, MapPin, AlertCircle, CheckCircle2, UserCheck, Upload, FileCheck, Eye, EyeOff } from 'lucide-react';
+import { ShieldCheck, MapPin, AlertCircle, CheckCircle2, UserCheck, Upload, FileCheck, Eye, EyeOff, Camera, X } from 'lucide-react';
 
 const Register: React.FC = () => {
   const { login } = useAuth();
@@ -60,6 +61,34 @@ const Register: React.FC = () => {
   // Document Upload State
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docFileName, setDocFileName] = useState<string>('');
+
+  // Profile Photo Upload State (Available for every role)
+  const [avatarUrl, setAvatarUrl] = useState<string>('');
+  const [avatarProcessing, setAvatarProcessing] = useState<boolean>(false);
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a valid image file (JPG, PNG, WEBP) for your profile photo.');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError('Profile photo must be smaller than 15 MB.');
+      return;
+    }
+    setError('');
+    setAvatarProcessing(true);
+    try {
+      const encoded = await compressImageFileToDataUrl(file, 600, 0.8);
+      setAvatarUrl(encoded);
+    } catch (err: any) {
+      setError(err?.message || 'Could not process the profile photo.');
+    } finally {
+      setAvatarProcessing(false);
+    }
+  };
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -214,7 +243,8 @@ const Register: React.FC = () => {
         businessName,
         vehicleType,
         vehicleNumber,
-        verificationDoc: uploadedDocName
+        verificationDoc: uploadedDocName,
+        avatarUrl
       };
 
       const res = await fetch('/api/auth/register', {
@@ -424,6 +454,53 @@ const Register: React.FC = () => {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Profile Photo Upload (Shown for Every Role) */}
+          <div className="bg-slate-950/25 backdrop-blur-sm p-4 rounded-2xl border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-white/10 border border-white/25 flex items-center justify-center shrink-0">
+                {avatarUrl ? (
+                  <>
+                    <img src={avatarUrl} alt="Profile preview" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setAvatarUrl('')}
+                      aria-label="Remove profile photo"
+                      className="absolute top-1 right-1 bg-rose-600 hover:bg-rose-700 text-white rounded-full p-0.5 shadow cursor-pointer"
+                    >
+                      <X className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : (
+                  <Camera className="w-6 h-6 text-emerald-300" aria-hidden="true" />
+                )}
+              </div>
+              <div className="space-y-0.5">
+                <span className="block text-xs font-bold text-slate-100">
+                  Profile Photo (Shown on your Profile)
+                </span>
+                <p className="text-[11px] text-slate-300">
+                  Upload your photo or selfie for your {getRoleHeader(role).title.replace(/^[^\w]+/, '') || role.replace('_', ' ')} profile.
+                </p>
+              </div>
+            </div>
+            <label
+              htmlFor="reg-avatar-input"
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shadow shrink-0 transition"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{avatarProcessing ? 'Processing...' : avatarUrl ? 'Change Photo' : 'Upload Photo'}</span>
+              <input
+                id="reg-avatar-input"
+                type="file"
+                accept="image/*"
+                capture="user"
+                disabled={avatarProcessing}
+                onChange={handleAvatarChange}
+                className="sr-only"
+              />
+            </label>
           </div>
 
           {/* Location Hierarchy Manual Input Fields */}

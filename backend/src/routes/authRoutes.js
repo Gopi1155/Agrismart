@@ -2,7 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const mongoose = require('mongoose');
 const router = express.Router();
-const { register, login, getMe, updateLanguage } = require('../controllers/authController');
+const { register, login, getMe, updateLanguage, updateAvatar } = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
 const KycFile = require('../models/KycFile');
 const { memoryStore } = require('../config/db');
@@ -13,6 +13,7 @@ router.post('/register', register);
 router.post('/login', login);
 router.get('/me', protect, getMe);
 router.put('/language', protect, updateLanguage);
+router.put('/avatar', protect, updateAvatar);
 
 // Verification document upload endpoint during registration (persisted in MongoDB + disk)
 router.post('/upload-doc', upload.single('document'), async (req, res) => {

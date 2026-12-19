@@ -8,45 +8,9 @@ import { CheckCircle2, AlertCircle, Upload, Camera, X } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
 import SpeechMicButton from '../components/SpeechMicButton';
+import { compressImageFileToDataUrl } from '../utils/imageCompression';
 
 const MAX_CROP_PHOTOS = 3;
-
-const compressCropPhotoToDataUrl = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
-    reader.onload = () => {
-      const result = String(reader.result || '');
-      const img = new Image();
-      img.onerror = () => resolve(result);
-      img.onload = () => {
-        const maxDim = 1200;
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width >= height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(result);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.8));
-      };
-      img.src = result;
-    };
-    reader.readAsDataURL(file);
-  });
-};
 
 const SellCrop: React.FC = () => {
   const { user } = useAuth();
@@ -93,7 +57,7 @@ const SellCrop: React.FC = () => {
     setError('');
     setPhotoUploading(true);
     try {
-      const encoded = await Promise.all(selected.map((file) => compressCropPhotoToDataUrl(file)));
+      const encoded = await Promise.all(selected.map((file) => compressImageFileToDataUrl(file, 1200, 0.8)));
       setPhotos((prev) => [...prev, ...encoded].slice(0, MAX_CROP_PHOTOS));
     } catch (err: any) {
       setError(err?.message || 'Failed to process selected crop photo.');

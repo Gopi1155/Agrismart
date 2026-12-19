@@ -36,6 +36,7 @@ export interface User {
   whatsappNumber?: string;
   whatsappOptIn?: boolean;
   preferredLanguage?: string;
+  avatarUrl?: string;
 }
 
 export interface Product {
