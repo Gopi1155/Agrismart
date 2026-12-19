@@ -130,6 +130,7 @@ export interface RequestData {
     grade?: string;
     expectedPrice?: number;
     harvestDate?: string;
+    photos?: string[];
     notes?: string;
   };
   location: {

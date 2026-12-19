@@ -4,9 +4,48 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import AgriSmartBanner from '../components/AgriSmartBanner';
-import { Sprout, CheckCircle2, AlertCircle, Upload, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Upload, Camera, X } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
+
+const MAX_CROP_PHOTOS = 3;
+
+const compressCropPhotoToDataUrl = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const img = new Image();
+      img.onerror = () => resolve(result);
+      img.onload = () => {
+        const maxDim = 1200;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(result);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  });
+};
 
 const SellCrop: React.FC = () => {
   const { user } = useAuth();
@@ -21,24 +60,70 @@ const SellCrop: React.FC = () => {
   const [expectedPrice, setExpectedPrice] = useState('');
   const [harvestDate, setHarvestDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [photoUploading, setPhotoUploading] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (fileList.length === 0) return;
+
+    const remainingSlots = MAX_CROP_PHOTOS - photos.length;
+    if (remainingSlots <= 0) {
+      setError(`You can upload up to ${MAX_CROP_PHOTOS} produce photos.`);
+      return;
+    }
+
+    const selected = fileList.slice(0, remainingSlots);
+    const invalid = selected.find((f) => !f.type.startsWith('image/'));
+    if (invalid) {
+      setError('Please select valid image files (JPG, PNG, WEBP) for your crop produce.');
+      return;
+    }
+    const oversized = selected.find((f) => f.size > 15 * 1024 * 1024);
+    if (oversized) {
+      setError('Each photo must be under 15 MB before upload.');
+      return;
+    }
+
+    setError('');
+    setPhotoUploading(true);
+    try {
+      const encoded = await Promise.all(selected.map((file) => compressCropPhotoToDataUrl(file)));
+      setPhotos((prev) => [...prev, ...encoded].slice(0, MAX_CROP_PHOTOS));
+    } catch (err: any) {
+      setError(err?.message || 'Failed to process selected crop photo.');
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
+  const removePhoto = (idx: number) => {
+    setPhotos((prev) => prev.filter((_, i) => i !== idx));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!requireLogin('submit crop selling requests', 'FARMER')) return;
 
+    const qtyNum = Number(quantity);
+    const priceNum = Number(expectedPrice);
+
     if (
       !cropName.trim() ||
       !quantity ||
-      Number(quantity) <= 0 ||
+      !Number.isFinite(qtyNum) ||
+      qtyNum <= 0 ||
       !expectedPrice ||
-      Number(expectedPrice) <= 0 ||
+      !Number.isFinite(priceNum) ||
+      priceNum <= 0 ||
       !harvestDate ||
       !notes.trim()
     ) {
-      setError('Please fill in Crop Name, valid Quantity, Expected Price, Harvest Date, and Notes before submitting.');
+      setError('Please fill in Crop Name, positive Quantity, positive Expected Price, Harvest Date, and Notes before submitting.');
       return;
     }
 
@@ -49,14 +134,16 @@ const SellCrop: React.FC = () => {
       const payload = {
         requestType: 'CROP_SELLING',
         cropDetails: {
-          cropName,
-          quantity: Number(quantity),
+          cropName: cropName.trim(),
+          quantity: qtyNum,
           unit,
           grade,
-          expectedPrice: Number(expectedPrice),
+          expectedPrice: priceNum,
           harvestDate,
-          notes
+          photos,
+          notes: notes.trim()
         },
+        totalAmount: Math.round(qtyNum * priceNum),
         location: {
           village: user?.village || 'Burripalem',
           mandal: user?.mandal || 'Tenali',
@@ -64,7 +151,7 @@ const SellCrop: React.FC = () => {
           state: user?.state || 'Andhra Pradesh',
           address: user?.address || ''
         },
-        userNotes: `Farmer Crop Selling Submission: ${cropName} (${quantity} ${unit})`
+        userNotes: `Farmer Crop Selling Submission: ${cropName.trim()} (${qtyNum} ${unit})`
       };
 
       const token = localStorage.getItem('agrismart_token');
@@ -135,18 +222,26 @@ const SellCrop: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Quantity *</label>
+                <label htmlFor="sell-quantity" className="block text-xs font-bold text-gray-700 mb-1">Quantity *</label>
                 <input
+                  id="sell-quantity"
                   type="number"
+                  min="1"
+                  step="any"
                   required
                   value={quantity}
-                  onChange={e => setQuantity(e.target.value)}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || Number(val) >= 0) setQuantity(val);
+                  }}
+                  placeholder="e.g. 25"
                   className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Unit</label>
+                <label htmlFor="sell-unit" className="block text-xs font-bold text-gray-700 mb-1">Unit</label>
                 <select
+                  id="sell-unit"
                   value={unit}
                   onChange={e => setUnit(e.target.value)}
                   className="w-full bg-white border border-gray-300 rounded-xl px-2 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
@@ -159,8 +254,9 @@ const SellCrop: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Quality / Grade</label>
+              <label htmlFor="sell-grade" className="block text-xs font-bold text-gray-700 mb-1">Quality / Grade</label>
               <select
+                id="sell-grade"
                 value={grade}
                 onChange={e => setGrade(e.target.value)}
                 className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
@@ -172,11 +268,18 @@ const SellCrop: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Expected Price (₹ / {unit})</label>
+              <label htmlFor="sell-expected-price" className="block text-xs font-bold text-gray-700 mb-1">Expected Price (₹ / {unit}) *</label>
               <input
+                id="sell-expected-price"
                 type="number"
+                min="1"
+                step="any"
+                required
                 value={expectedPrice}
-                onChange={e => setExpectedPrice(e.target.value)}
+                onChange={e => {
+                  const val = e.target.value;
+                  if (val === '' || Number(val) >= 0) setExpectedPrice(val);
+                }}
                 placeholder="e.g. 2300"
                 className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
               />
@@ -204,14 +307,75 @@ const SellCrop: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Notes & Quality Specs</label>
+            <label htmlFor="sell-notes" className="block text-xs font-bold text-gray-700 mb-1">Notes & Quality Specs *</label>
             <textarea
+              id="sell-notes"
               rows={3}
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="Moisture level, packaging condition, or specific buyer requirements..."
               className="w-full bg-white border border-gray-300 rounded-xl p-3 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white"
             />
+          </div>
+
+          {/* Crop / Produce Picture Upload for Admin Verification & Buyer Outreach */}
+          <div className="bg-emerald-50/70 border-2 border-dashed border-emerald-200 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span className="block text-xs font-extrabold text-gray-900">
+                  Upload Produce / Harvest Photo (Up to {MAX_CROP_PHOTOS})
+                </span>
+                <p className="text-[11px] text-gray-600">
+                  AgriSmart Admin inspects & downloads your crop picture to verify quality before contacting verified consumers/buyers and reaching back to you.
+                </p>
+              </div>
+              {photos.length < MAX_CROP_PHOTOS && (
+                <label
+                  htmlFor="crop-photos-input"
+                  className="bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 transition"
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{photoUploading ? 'Processing...' : photos.length > 0 ? 'Add Another Photo' : 'Upload Produce Picture'}</span>
+                  <input
+                    id="crop-photos-input"
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    multiple
+                    disabled={photoUploading}
+                    onChange={handlePhotoUpload}
+                    className="sr-only"
+                  />
+                </label>
+              )}
+            </div>
+
+            {photos.length > 0 ? (
+              <div className="grid grid-cols-3 gap-3 pt-1">
+                {photos.map((src, idx) => (
+                  <div key={idx} className="relative rounded-xl overflow-hidden border border-emerald-200 bg-white shadow-sm aspect-video">
+                    <img
+                      src={src}
+                      alt={`Uploaded crop produce ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(idx)}
+                      aria-label={`Remove produce photo ${idx + 1}`}
+                      className="absolute top-1.5 right-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full p-1 shadow cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-[11px] text-emerald-800 font-semibold">
+                <Camera className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                <span>Clear photos of grain/harvest sacks or fresh produce help buyers confirm deals faster.</span>
+              </div>
+            )}
           </div>
 
           <button

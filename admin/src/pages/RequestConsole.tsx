@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ClipboardList, UserCheck, Truck, ShieldAlert, CheckCircle2, RefreshCw, PhoneCall, MapPin, Tag, Phone, Zap, User } from 'lucide-react';
+import { ClipboardList, UserCheck, Truck, ShieldAlert, CheckCircle2, RefreshCw, PhoneCall, MapPin, Tag, Phone, Zap, User, Download, Eye, Image as ImageIcon, X } from 'lucide-react';
 import { ALL_INDIA_STATES, getAllStates, getDistrictsForState } from '../utils/indiaTerritories';
 
 const RequestConsole: React.FC = () => {
@@ -27,11 +27,13 @@ const RequestConsole: React.FC = () => {
   // Assignment Modal
   const [selectedReq, setSelectedReq] = useState<any | null>(null);
   const [newStatus, setNewStatus] = useState('');
+  const [providerId, setProviderId] = useState('');
   const [providerName, setProviderName] = useState('');
   const [providerPhone, setProviderPhone] = useState('');
   const [deliveryName, setDeliveryName] = useState('');
   const [note, setNote] = useState('');
   const [updating, setUpdating] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string; filename: string } | null>(null);
 
   useEffect(() => {
     fetchRequests();
@@ -133,6 +135,16 @@ const RequestConsole: React.FC = () => {
     setUpdating(true);
 
     try {
+      const payload: Record<string, any> = {
+        status: newStatus || selectedReq.status,
+        assignedProviderName: providerName || selectedReq.assignedProviderName,
+        assignedDeliveryPartnerName: deliveryName || selectedReq.assignedDeliveryPartnerName,
+        note: note || `AgriSmart Central Admin assigned ${providerName} and updated status to ${newStatus || selectedReq.status}`
+      };
+      if (providerId) {
+        payload.assignedProviderId = providerId;
+      }
+
       let token = await getValidAdminToken();
       let res = await fetch(`/api/requests/${selectedReq._id}/status`, {
         method: 'PUT',
@@ -140,12 +152,7 @@ const RequestConsole: React.FC = () => {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({
-          status: newStatus || selectedReq.status,
-          assignedProviderName: providerName || selectedReq.assignedProviderName,
-          assignedDeliveryPartnerName: deliveryName || selectedReq.assignedDeliveryPartnerName,
-          note: note || `AgriSmart Central Admin assigned ${providerName} and updated status to ${newStatus || selectedReq.status}`
-        })
+        body: JSON.stringify(payload)
       });
 
       if (res.status === 401) {
@@ -157,12 +164,7 @@ const RequestConsole: React.FC = () => {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`
           },
-          body: JSON.stringify({
-            status: newStatus || selectedReq.status,
-            assignedProviderName: providerName || selectedReq.assignedProviderName,
-            assignedDeliveryPartnerName: deliveryName || selectedReq.assignedDeliveryPartnerName,
-            note: note || `AgriSmart Central Admin assigned ${providerName} and updated status to ${newStatus || selectedReq.status}`
-          })
+          body: JSON.stringify(payload)
         });
       }
 
@@ -181,11 +183,131 @@ const RequestConsole: React.FC = () => {
     }
   };
 
-  const selectProviderForRequest = (pName: string, pPhone: string) => {
+  const selectProviderForRequest = (pName: string, pPhone: string, pId?: string) => {
+    setProviderId(pId || '');
     setProviderName(`${pName} (📞 ${pPhone})`);
     setProviderPhone(pPhone);
     setNewStatus('AVAILABILITY_CONFIRMED');
     setNote(`Admin contacted ${pName} (${pPhone}) and matched request for execution.`);
+  };
+
+  const selectConsumerBuyerForCrop = (consumer: any) => {
+    const cId = String(consumer._id || consumer.id || '');
+    const cName = consumer.name || 'Verified Consumer';
+    const cPhone = consumer.phone || '';
+    setProviderId(cId);
+    setProviderName(`Consumer Buyer: ${cName} (📞 ${cPhone})`);
+    setProviderPhone(cPhone);
+    setNewStatus('AVAILABILITY_CONFIRMED');
+    setNote(
+      `Admin reviewed & verified crop photo, contacted consumer ${cName} (${cPhone}), and is coordinating deal confirmation with farmer ${selectedReq?.requesterName || ''} (${selectedReq?.requesterPhone || ''}).`
+    );
+  };
+
+  const downloadCropPhoto = async (photoUrl: string, filename: string) => {
+    try {
+      let href = photoUrl;
+      let revokeAfter = false;
+
+      if (photoUrl.startsWith('data:')) {
+        const parts = photoUrl.split(',');
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        const bstr = atob(parts[1] || '');
+        const u8arr = new Uint8Array(bstr.length);
+        for (let i = 0; i < bstr.length; i += 1) {
+          u8arr[i] = bstr.charCodeAt(i);
+        }
+        const blob = new Blob([u8arr], { type: mime });
+        href = URL.createObjectURL(blob);
+        revokeAfter = true;
+      } else {
+        const token = await getValidAdminToken();
+        const res = await fetch(photoUrl, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        if (!res.ok) throw new Error('Unable to download crop photo');
+        const blob = await res.blob();
+        href = URL.createObjectURL(blob);
+        revokeAfter = true;
+      }
+
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      if (revokeAfter) {
+        setTimeout(() => URL.revokeObjectURL(href), 2000);
+      }
+    } catch (err) {
+      console.error('Crop photo download error:', err);
+    }
+  };
+
+  const renderCropPhotos = (reqItem: any) => {
+    const photos: string[] = Array.isArray(reqItem?.cropDetails?.photos)
+      ? reqItem.cropDetails.photos.filter(Boolean)
+      : [];
+    if (photos.length === 0) return null;
+
+    const cleanCrop = String(reqItem?.cropDetails?.cropName || 'crop')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+
+    return (
+      <div className="pt-2 space-y-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+          <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Farmer Uploaded Produce Photos ({photos.length})</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {photos.map((photoUrl, idx) => {
+            const filename = `agrismart-${cleanCrop}-${reqItem.requestId || 'photo'}-${idx + 1}.jpg`;
+            return (
+              <div
+                key={idx}
+                className="bg-slate-950/90 border border-emerald-500/30 rounded-xl overflow-hidden flex flex-col"
+              >
+                <div className="aspect-video bg-slate-900 overflow-hidden">
+                  <img
+                    src={photoUrl}
+                    alt={`${reqItem?.cropDetails?.cropName || 'Crop'} upload ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="p-2 flex items-center justify-between gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewPhoto({
+                        url: photoUrl,
+                        title: `${reqItem?.cropDetails?.cropName || 'Produce'} — #${reqItem.requestId}`,
+                        filename
+                      })
+                    }
+                    className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-1 px-2 rounded-lg text-[10px] inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Eye className="w-3 h-3" aria-hidden="true" />
+                    <span>View</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadCropPhoto(photoUrl, filename)}
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1 px-2 rounded-lg text-[10px] inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" aria-hidden="true" />
+                    <span>Download</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
   };
 
   const selectDeliveryPartner = (dName: string, dPhone: string) => {
@@ -437,9 +559,21 @@ const RequestConsole: React.FC = () => {
 
                 {/* Crop Details */}
                 {req.cropDetails && req.cropDetails.cropName && (
-                  <div className="text-slate-200 space-y-0.5 pl-6 border-l-2 border-emerald-500/50">
-                    <p className="font-black text-white text-sm">🌾 Crop Harvest Sale: {req.cropDetails.cropName} ({req.cropDetails.quantity || 'Bulk'} Bags)</p>
-                    {req.cropDetails.grade && <p className="text-slate-400">Quality Grade: {req.cropDetails.grade}</p>}
+                  <div className="text-slate-200 space-y-1 pl-6 border-l-2 border-emerald-500/50">
+                    <p className="font-black text-white text-sm">
+                      🌾 Crop Harvest Sale: {req.cropDetails.cropName} ({req.cropDetails.quantity || 'Bulk'} {req.cropDetails.unit || 'Quintal'})
+                    </p>
+                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-slate-400">
+                      {req.cropDetails.grade && <span>Quality Grade: <strong className="text-slate-200">{req.cropDetails.grade}</strong></span>}
+                      {req.cropDetails.expectedPrice && (
+                        <span>Expected Price: <strong className="text-emerald-300">₹{req.cropDetails.expectedPrice}/{req.cropDetails.unit || 'Quintal'}</strong></span>
+                      )}
+                      {req.cropDetails.harvestDate && (
+                        <span>Available: <strong className="text-slate-200">{new Date(req.cropDetails.harvestDate).toLocaleDateString()}</strong></span>
+                      )}
+                    </div>
+                    {req.cropDetails.notes && <p className="text-slate-300">{req.cropDetails.notes}</p>}
+                    {renderCropPhotos(req)}
                   </div>
                 )}
 
@@ -498,6 +632,7 @@ const RequestConsole: React.FC = () => {
                     onClick={() => {
                       setSelectedReq(req);
                       setNewStatus(req.status);
+                      setProviderId(String(req.assignedProviderId || ''));
                       setProviderName(req.assignedProviderName || '');
                       setDeliveryName(req.assignedDeliveryPartnerName || '');
                     }}
@@ -545,14 +680,73 @@ const RequestConsole: React.FC = () => {
               </a>
             </div>
 
+            {/* Uploaded Crop Pictures Review & Download (when Farmer submitted produce photos) */}
+            {(selectedReq.requestType?.includes('CROP') || selectedReq.requestType?.includes('SELL')) && (
+              <div className="bg-slate-800/80 p-3.5 rounded-2xl border border-emerald-500/30 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-black text-emerald-300 uppercase tracking-wider text-[11px]">
+                    1. Inspect &amp; Download Produce Photo → 2. Contact Consumer → 3. Reach Farmer
+                  </span>
+                </div>
+                {renderCropPhotos(selectedReq) || (
+                  <p className="text-[11px] text-slate-400">No produce photo uploaded for this listing.</p>
+                )}
+              </div>
+            )}
+
             {/* Matching Registered Providers Engine */}
             <div className="space-y-3">
               <h4 className="font-black text-amber-400 text-xs uppercase tracking-wider flex items-center space-x-1.5">
                 <Zap className="w-4 h-4 text-amber-400" />
-                <span>Registered Providers Operating in {selectedReq.location?.district || 'Guntur'}</span>
+                <span>
+                  {(selectedReq.requestType?.includes('CROP') || selectedReq.requestType?.includes('SELL'))
+                    ? `Verified Consumers / Buyers & Logistics (${selectedReq.location?.district || 'Guntur'})`
+                    : `Registered Providers Operating in ${selectedReq.location?.district || 'Guntur'}`}
+                </span>
               </h4>
 
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {/* Verified Consumers / Institutional Buyers for Crop Selling Requests */}
+                {(selectedReq.requestType?.includes('CROP') || selectedReq.requestType?.includes('SELL')) &&
+                  availableProviders
+                    .filter((u) => u.role === 'CONSUMER')
+                    .slice()
+                    .sort((a, b) => {
+                      const targetDist = (selectedReq.location?.district || '').toLowerCase();
+                      const aMatch = (a.district || '').toLowerCase() === targetDist ? 0 : 1;
+                      const bMatch = (b.district || '').toLowerCase() === targetDist ? 0 : 1;
+                      return aMatch - bMatch;
+                    })
+                    .map((consumer) => (
+                      <div key={consumer._id || consumer.id} className="bg-slate-800 p-3 rounded-xl border border-emerald-500/30 flex justify-between items-center gap-2 text-xs">
+                        <div>
+                          <p className="font-extrabold text-white flex items-center gap-1.5">
+                            <span>🛒 {consumer.name}</span>
+                            <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full uppercase">
+                              Consumer Buyer
+                            </span>
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            📍 {consumer.district || 'Guntur'}{consumer.state ? `, ${consumer.state}` : ''} | 📞 <strong className="text-emerald-300">{consumer.phone}</strong>
+                          </p>
+                        </div>
+                        <div className="flex items-center space-x-2 shrink-0">
+                          <a
+                            href={`tel:${consumer.phone}`}
+                            className="bg-slate-700 hover:bg-slate-600 text-emerald-300 px-2.5 py-1 rounded-lg text-[11px] font-bold"
+                          >
+                            📞 Call Consumer
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => selectConsumerBuyerForCrop(consumer)}
+                            className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-3 py-1 rounded-lg text-[11px] cursor-pointer"
+                          >
+                            ⚡ Connect Buyer
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                 {/* Available Equipment Items */}
                 {selectedReq.requestType?.includes('EQUIPMENT') && availableEquipment.map(eq => (
                   <div key={eq._id} className="bg-slate-800 p-3 rounded-xl border border-slate-700 flex justify-between items-center text-xs">
@@ -734,6 +928,48 @@ const RequestConsole: React.FC = () => {
               </div>
 
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Fullsize Crop Produce Photo Preview Modal */}
+      {previewPhoto && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-sm p-4"
+          onClick={() => setPreviewPhoto(null)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-700 rounded-3xl max-w-3xl w-full p-4 sm:p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="text-sm font-black text-white">{previewPhoto.title}</h4>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadCropPhoto(previewPhoto.url, previewPhoto.filename)}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Download Picture</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewPhoto(null)}
+                  aria-label="Close photo preview"
+                  className="bg-slate-800 hover:bg-slate-700 text-slate-300 p-1.5 rounded-xl cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <div className="rounded-2xl overflow-hidden bg-black flex items-center justify-center max-h-[72vh]">
+              <img
+                src={previewPhoto.url}
+                alt={previewPhoto.title}
+                className="max-h-[72vh] w-auto object-contain"
+              />
+            </div>
           </div>
         </div>
       )}

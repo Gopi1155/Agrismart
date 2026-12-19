@@ -205,6 +205,35 @@ const RequestDetails: React.FC = () => {
 
       </div>
 
+      {/* Uploaded Crop / Produce Photos (for Crop Selling Requests) */}
+      {request.cropDetails && (request.cropDetails.cropName || (request.cropDetails.photos && request.cropDetails.photos.length > 0)) && (
+        <div className="bg-white rounded-3xl border border-agri-100 shadow-sm p-6 space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+            <h4 className="font-extrabold text-gray-900 uppercase tracking-wider">
+              Submitted Harvest &amp; Produce Details
+            </h4>
+            {request.cropDetails.cropName && (
+              <span className="font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                🌾 {request.cropDetails.cropName} ({request.cropDetails.quantity} {request.cropDetails.unit || 'Quintal'})
+              </span>
+            )}
+          </div>
+          {request.cropDetails.photos && request.cropDetails.photos.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {request.cropDetails.photos.map((photoSrc, idx) => (
+                <div key={idx} className="rounded-2xl overflow-hidden border border-agri-100 bg-slate-50 shadow-sm aspect-video">
+                  <img
+                    src={photoSrc}
+                    alt={`${request.cropDetails?.cropName || 'Crop'} photo ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
     </div>
   );
 };

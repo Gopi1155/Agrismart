@@ -96,6 +96,17 @@ exports.createRequest = async (req, res) => {
       }
     ];
 
+    const normalizedCropDetails = cropDetails && typeof cropDetails === 'object'
+      ? {
+          ...cropDetails,
+          photos: Array.isArray(cropDetails.photos)
+            ? cropDetails.photos
+                .filter((p) => typeof p === 'string' && /^(data:image\/|https?:\/\/|\/api\/)/i.test(p.trim()))
+                .slice(0, 5)
+            : []
+        }
+      : {};
+
     const reqData = {
       _id: `req_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       requestId,
@@ -107,7 +118,7 @@ exports.createRequest = async (req, res) => {
       items: items || [],
       equipmentDetails: equipmentDetails || {},
       serviceDetails: serviceDetails || {},
-      cropDetails: cropDetails || {},
+      cropDetails: normalizedCropDetails,
       location: requestLocation,
       totalAmount: Number(totalAmount) || 0,
       userNotes: userNotes || '',
@@ -132,7 +143,7 @@ exports.createRequest = async (req, res) => {
           items: items || [],
           equipmentDetails: equipmentDetails || {},
           serviceDetails: serviceDetails || {},
-          cropDetails: cropDetails || {},
+          cropDetails: normalizedCropDetails,
           location: requestLocation,
           totalAmount: Number(totalAmount) || 0,
           userNotes: userNotes || '',
@@ -378,6 +389,7 @@ exports.getRequestById = async (req, res) => {
     // Authorization check
     if (
       req.user.role !== 'ADMIN' &&
+      req.user.role !== 'SUPER_ADMIN' &&
       String(request.requesterId) !== String(req.user.id) &&
       (!request.assignedProviderId || String(request.assignedProviderId) !== String(req.user.id)) &&
       (!request.assignedDeliveryPartnerId || String(request.assignedDeliveryPartnerId) !== String(req.user.id))
