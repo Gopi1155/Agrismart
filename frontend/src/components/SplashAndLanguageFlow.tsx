@@ -527,65 +527,67 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
             <div className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/20 to-slate-950/45"></div>
           </div>
 
-          <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between py-2 relative z-10">
+          <div className="w-full max-w-xl sm:max-w-2xl mx-auto flex-1 flex flex-col justify-between py-3 sm:py-6 relative z-10">
             
             {/* Top Bar with Back Arrow to Role Selection */}
             <div>
-              <div className="flex items-center space-x-3 mb-6">
+              <div className="flex items-center space-x-3.5 mb-6 sm:mb-8">
                 <button
+                  type="button"
                   onClick={() => setStep('roles')}
-                  className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-md border border-white/60 shadow-md flex items-center justify-center text-[#101828] hover:bg-white transition cursor-pointer"
+                  aria-label={t('back')}
+                  className="w-11 h-11 rounded-full bg-white/90 backdrop-blur-md border border-white/60 shadow-md flex items-center justify-center text-[#101828] hover:bg-white transition cursor-pointer shrink-0"
                   title={t('back')}
                 >
-                  <ArrowLeft className="w-5 h-5" />
+                  <ArrowLeft className="w-5 h-5 stroke-[2]" aria-hidden="true" />
                 </button>
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-900 bg-emerald-100/95 px-2.5 py-0.5 rounded-full border border-emerald-200 shadow-sm">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-900 bg-emerald-100/95 px-3 py-1 rounded-full border border-emerald-200 shadow-sm inline-block">
                     {t('step_account_access')}
                   </span>
-                  <h1 className="text-xl sm:text-2xl font-black text-white leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] mt-0.5">
+                  <h1 className="text-2xl sm:text-3xl font-black text-white leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] mt-1">
                     {t(selectedRoleItem.nativeTitleKey)} {t('portal')}
                   </h1>
                 </div>
               </div>
 
               {/* Transparent Glass Hero Card for Selected Role */}
-              <div className="bg-slate-950/35 backdrop-blur-md rounded-3xl p-6 sm:p-8 border border-white/25 shadow-2xl text-center space-y-5 text-white">
-                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-md border border-white/40 ${selectedRoleItem.iconBg}`}>
-                  {React.cloneElement(selectedRoleItem.icon as React.ReactElement, { className: 'w-8 h-8' })}
+              <div className="bg-slate-950/35 backdrop-blur-md rounded-3xl p-8 sm:p-10 border border-white/25 shadow-2xl text-center space-y-6 text-white">
+                <div className={`w-20 h-20 sm:w-24 sm:h-24 rounded-3xl flex items-center justify-center mx-auto shadow-lg border border-white/40 ${selectedRoleItem.iconBg}`}>
+                  {React.cloneElement(selectedRoleItem.icon as React.ReactElement, { className: 'w-10 h-10 sm:w-12 sm:h-12' })}
                 </div>
 
-                <div className="space-y-1.5">
-                  <h2 className="text-2xl font-bold text-white drop-shadow-sm">
+                <div className="space-y-2">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-white drop-shadow-sm">
                     {t('welcome_user')}, {t(selectedRoleItem.nativeTitleKey)}
                   </h2>
-                  <p className="text-xs text-slate-200 leading-relaxed max-w-xs mx-auto">
+                  <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-md mx-auto">
                     {t(selectedRoleItem.descKey) || t(selectedRoleItem.nativeTitleKey + '_desc') || selectedRoleItem.tagline}
                   </p>
                 </div>
 
-                <div className="bg-white/10 border border-white/20 rounded-2xl p-3 text-xs text-slate-100 flex items-center justify-center gap-2 backdrop-blur-sm">
-                  <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                <div className="bg-white/10 border border-white/20 rounded-2xl p-3.5 text-xs sm:text-sm text-slate-100 flex items-center justify-center gap-2.5 backdrop-blur-sm">
+                  <ShieldCheck className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
                   <span>{t('verified_platform_secure')}</span>
                 </div>
 
                 {/* Primary Action: Login and Register Buttons */}
-                <div className="space-y-3 pt-2">
+                <div className="space-y-3.5 pt-2">
                   <button
                     type="button"
                     onClick={() => handleLogin(selectedRole)}
-                    className="w-full btn-primary !py-3.5 text-sm font-semibold rounded-full flex items-center justify-center gap-2 shadow-lg cursor-pointer hover:brightness-105 active:scale-[0.98] transition-all"
+                    className="w-full btn-primary !py-4 text-base font-bold rounded-full flex items-center justify-center gap-2.5 shadow-xl cursor-pointer hover:brightness-105 active:scale-[0.98] transition-all"
                   >
-                    <LogIn className="w-4 h-4" />
+                    <LogIn className="w-5 h-5" aria-hidden="true" />
                     <span>{t('login')}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleRegister(selectedRole)}
-                    className="w-full bg-white/15 hover:bg-white/25 border border-white/40 text-white !py-3 text-sm font-semibold rounded-full flex items-center justify-center gap-2 shadow-sm cursor-pointer active:scale-[0.98] transition-all backdrop-blur-sm"
+                    className="w-full bg-white/15 hover:bg-white/25 border border-white/40 text-white !py-4 text-base font-bold rounded-full flex items-center justify-center gap-2.5 shadow-sm cursor-pointer active:scale-[0.98] transition-all backdrop-blur-sm"
                   >
-                    <UserPlus className="w-4 h-4" />
+                    <UserPlus className="w-5 h-5" aria-hidden="true" />
                     <span>{t('register')}</span>
                   </button>
                 </div>
@@ -593,17 +595,17 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
             </div>
 
             {/* Bottom Section with Guest Visit (View Only) & Language */}
-            <div className="pt-4 pb-2 text-center space-y-2">
+            <div className="pt-5 pb-2 text-center space-y-2.5">
               <button
                 type="button"
                 onClick={() => handleGuestVisit(selectedRole)}
-                className="btn-text text-xs font-bold text-emerald-300 hover:text-emerald-200 hover:underline flex items-center justify-center gap-1.5 mx-auto py-1 cursor-pointer drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]"
+                className="btn-text text-sm font-bold text-emerald-300 hover:text-emerald-200 hover:underline flex items-center justify-center gap-2 mx-auto py-1.5 cursor-pointer drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]"
               >
                 <span>{t('continue_to_dashboard_guest')} (View Only)</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
 
-              <p className="text-[11px] text-slate-200 font-medium drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
+              <p className="text-xs text-slate-200 font-medium drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
                 {t('active_language')}: <strong className="text-white">{SUPPORTED_LANGUAGES.find(l => l.code === tempSelectedLang)?.nativeName}</strong>
               </p>
             </div>
