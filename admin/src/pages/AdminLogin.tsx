@@ -47,12 +47,22 @@ const AdminLogin: React.FC = () => {
       }
 
       if (res) {
-        const data = await res.json();
-        if (res.ok && data.success && data.user) {
+        const rawText = await res.text().catch(() => '');
+        let data: any = null;
+        if (rawText.trim()) {
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            data = null;
+          }
+        }
+        if (data && res.ok && data.success && data.user) {
           userObj = data.user;
           tokenStr = data.token;
+        } else if (!data && res.status >= 500) {
+          serverErrorMsg = 'Backend server is waking up or temporarily unavailable. Please wait a few seconds and try again.';
         } else {
-          serverErrorMsg = data.message || 'Invalid admin credentials. Please check your mobile number and password.';
+          serverErrorMsg = data?.message || 'Invalid admin credentials. Please check your mobile number and password.';
         }
       } else {
         serverErrorMsg = 'Unable to connect to AgriSmart Backend Server. Please ensure the backend is running.';

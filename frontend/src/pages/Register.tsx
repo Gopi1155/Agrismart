@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { UserRole } from '../types';
 import { getRoleBgImage } from '../utils/roleMedia';
+import { fetchAuthWithRetry, safeReadJson } from '../utils/authFetch';
 import { ALL_INDIA_STATES } from '../utils/indiaTerritories';
 import { compressImageFileToDataUrl } from '../utils/imageCompression';
 import { ShieldCheck, MapPin, AlertCircle, CheckCircle2, UserCheck, Upload, FileCheck, Eye, EyeOff, Camera, X } from 'lucide-react';
@@ -213,10 +214,10 @@ const Register: React.FC = () => {
             if (attempt === 1) throw netErr;
           }
         }
-        const uploadData = uploadRes ? await uploadRes.json().catch(() => ({})) : {};
-        if (!uploadRes || !uploadRes.ok || !uploadData.success || !uploadData.filename) {
+        const uploadData = uploadRes ? await safeReadJson(uploadRes) : null;
+        if (!uploadRes || !uploadRes.ok || !uploadData?.success || !uploadData?.filename) {
           throw new Error(
-            uploadData.message ||
+            uploadData?.message ||
               'Could not upload verification document. Please use JPG, PNG, WEBP, or PDF (max 15MB) and try again.'
           );
         }
@@ -246,13 +247,18 @@ const Register: React.FC = () => {
         avatarUrl
       };
 
-      const res = await fetch('/api/auth/register', {
+      const { res, data } = await fetchAuthWithRetry('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
-      const data = await res.json();
+      if (!data) {
+        if (res.status >= 400 && res.status < 500) {
+          throw new Error('Please verify all registration details and try again.');
+        }
+        throw new Error('Server is starting up or temporarily busy. Please try registering again in a few seconds.');
+      }
 
       if (!res.ok || !data.success) {
         throw new Error(data.message || 'Registration failed');
@@ -286,7 +292,13 @@ const Register: React.FC = () => {
         navigate('/');
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to connect to backend server');
+      const rawMsg = String(err?.message || '');
+      const isJsonOrNet = /json|unexpected end|failed to fetch|network/i.test(rawMsg);
+      setError(
+        isJsonOrNet
+          ? 'Unable to connect to server right now. Please try again in a few seconds.'
+          : rawMsg || 'Failed to connect to backend server'
+      );
     } finally {
       setLoading(false);
     }

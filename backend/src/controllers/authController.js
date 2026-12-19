@@ -348,7 +348,7 @@ exports.login = async (req, res) => {
         user = memoryStore.users.find(u => u.phone === cleanPhone || (p10 && normalizePhone10(u.phone) === p10));
       }
 
-      if (!user) {
+      if (!user || !user.password) {
         return res.status(401).json({ success: false, message: 'Invalid phone or password' });
       }
 

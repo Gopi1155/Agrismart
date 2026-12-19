@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { UserRole } from '../types';
+import { fetchAuthWithRetry } from '../utils/authFetch';
 import { getRoleBgImage } from '../utils/roleMedia';
 import { AgriSmartLeafIcon } from '../components/AgriSmartLogo';
 import {
@@ -69,13 +70,20 @@ const Login: React.FC = () => {
 
     try {
       const activeRole = roleParam || localStorage.getItem('agrismart_selected_role') || undefined;
-      const res = await fetch('/api/auth/login', {
+      const { res, data } = await fetchAuthWithRetry('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, password, selectedRole: activeRole })
+        body: JSON.stringify({ phone: phone.trim(), password, selectedRole: activeRole })
       });
 
-      const data = await res.json();
+      if (!data) {
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          setError('Invalid phone number or password. Please check your details and try again.');
+        } else {
+          setError('Server is starting up or temporarily busy. Please wait a few seconds and click Login again.');
+        }
+        return;
+      }
 
       if (!res.ok || !data.success) {
         if (data.verificationStatus === 'PENDING') {
@@ -83,7 +91,7 @@ const Login: React.FC = () => {
         } else if (data.verificationStatus === 'REJECTED') {
           setRejectionNotice(data.rejectionReason || 'Document credentials unverified');
         }
-        setError(data.message || 'Login failed');
+        setError(data.message || 'Invalid phone number or password.');
         return;
       }
 
@@ -107,7 +115,13 @@ const Login: React.FC = () => {
         navigate('/my-requests');
       }
     } catch (err: any) {
-      setError(err.message || 'Invalid credentials or server unavailable');
+      const rawMsg = String(err?.message || '');
+      const isJsonOrNet = /json|unexpected end|failed to fetch|network/i.test(rawMsg);
+      setError(
+        isJsonOrNet
+          ? 'Unable to reach server right now. Please check your connection or try again in a few seconds.'
+          : rawMsg || 'Invalid credentials or server unavailable'
+      );
     } finally {
       setLoading(false);
     }
