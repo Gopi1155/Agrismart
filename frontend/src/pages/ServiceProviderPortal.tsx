@@ -7,6 +7,7 @@ import { RequestData } from '../types';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
 import SpeechMicButton from '../components/SpeechMicButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 import { Wrench, Plus, CheckCircle2, Shield, Phone, AlertCircle, Headphones } from 'lucide-react';
 
 const ServiceProviderPortal: React.FC = () => {
@@ -31,6 +32,12 @@ const ServiceProviderPortal: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('agrismart_selected_role', 'SERVICE_PROVIDER');
     localStorage.setItem('agrismart_guest_role', 'SERVICE_PROVIDER');
+    if (!isAuthenticated) {
+      setAssignedRequests([]);
+      setMyServices([]);
+      setLoading(false);
+      return;
+    }
     fetchData();
 
     // Auto-poll assigned requests every 3s
@@ -38,7 +45,7 @@ const ServiceProviderPortal: React.FC = () => {
       fetchDataSilently();
     }, 3000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isAuthenticated]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -47,24 +54,25 @@ const ServiceProviderPortal: React.FC = () => {
   };
 
   const fetchDataSilently = async () => {
+    const token = localStorage.getItem('agrismart_token');
+    if (!isAuthenticated || !token) {
+      setAssignedRequests([]);
+      setMyServices([]);
+      return;
+    }
     try {
-      const token = localStorage.getItem('agrismart_token');
-      if (isAuthenticated && token) {
-        const resReq = await fetch('/api/requests', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const dataReq = await resReq.json();
-        if (dataReq.success && Array.isArray(dataReq.data)) {
-          setAssignedRequests(dataReq.data);
-        }
-      } else {
-        setAssignedRequests([]);
+      const resReq = await fetch('/api/requests', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const dataReq = await resReq.json();
+      if (dataReq.success && Array.isArray(dataReq.data)) {
+        setAssignedRequests(dataReq.data);
       }
 
-      // Fetch services (read-only catalog)
-      const resSrv = await fetch('/api/services', token ? {
+      // Fetch services
+      const resSrv = await fetch('/api/services', {
         headers: { 'Authorization': `Bearer ${token}` }
-      } : undefined);
+      });
       const dataSrv = await resSrv.json();
       if (dataSrv.success && Array.isArray(dataSrv.data)) {
         setMyServices(dataSrv.data);
@@ -171,6 +179,13 @@ const ServiceProviderPortal: React.FC = () => {
 
       <AgriSmartBanner />
 
+      {!isAuthenticated ? (
+        <GuestLockedNotice
+          title="Service Listings & Assigned Jobs Locked in Guest Mode"
+          role="SERVICE_PROVIDER"
+        />
+      ) : (
+        <>
       {/* Uploaded Services Listing */}
       <div className="bg-white p-6 rounded-3xl border border-agri-100 shadow-sm space-y-4">
         <div className="flex justify-between items-center">
@@ -256,6 +271,8 @@ const ServiceProviderPortal: React.FC = () => {
           ))
         )}
       </div>
+        </>
+      )}
 
       {/* Modal: Upload New Service */}
       {showAddModal && (

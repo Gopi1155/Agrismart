@@ -14,6 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { getAuthHeaders } from '../utils/authFetch';
 
 import BackButton from '../components/BackButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 
 const CATEGORY_TABS = [
   { id: 'ALL', label: 'All Produce', icon: '🌾' },
@@ -60,10 +61,21 @@ const MandiPrices: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setPrices([]);
+      setTotalCount(0);
+      setLoading(false);
+      return;
+    }
     fetchPrices();
-  }, [state, district, selectedDate, crop, selectedCategory]);
+  }, [state, district, selectedDate, crop, selectedCategory, isAuthenticated]);
 
   const fetchPrices = async () => {
+    if (!isAuthenticated) {
+      setPrices([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setFetchError(null);
     try {
@@ -167,15 +179,24 @@ const MandiPrices: React.FC = () => {
           <p className="text-xs text-[#64748B]">{t('mandi_desc')}</p>
         </div>
 
-        <button
-          onClick={fetchPrices}
-          className="btn-outline !bg-[#1E293B] hover:!bg-[#334155] !text-[#F8FAFC] !border-[#334155] text-xs cursor-pointer"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>{t('refresh_rates')}</span>
-        </button>
+        {isAuthenticated && (
+          <button
+            onClick={fetchPrices}
+            className="btn-outline !bg-[#1E293B] hover:!bg-[#334155] !text-[#F8FAFC] !border-[#334155] text-xs cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>{t('refresh_rates')}</span>
+          </button>
+        )}
       </div>
 
+      {!isAuthenticated ? (
+        <GuestLockedNotice
+          title="Live APMC Mandi Prices Locked in Guest Mode"
+          role="FARMER"
+        />
+      ) : (
+        <>
       {/* 🟢 Live Government Mandi Data Status Banner (Zero Fake Data Guarantee) */}
       <div className="bg-[#101828] text-white p-4 sm:p-5 rounded-2xl border border-[#1E293B] shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
         <div className="flex items-center space-x-3">
@@ -480,6 +501,8 @@ const MandiPrices: React.FC = () => {
             );
           })}
         </div>
+      )}
+        </>
       )}
 
     </div>

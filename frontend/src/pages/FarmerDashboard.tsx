@@ -8,6 +8,7 @@ import { getAllStates, getDistrictsForState } from '../utils/indiaTerritories';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import DistrictSupportWidget from '../components/DistrictSupportWidget';
 import SpeechMicButton from '../components/SpeechMicButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 import {
   TrendingUp,
   TestTube,
@@ -320,7 +321,12 @@ const FarmerDashboard: React.FC = () => {
       </div>
 
       {/* Weather & Field Advisory Banner (Authenticated Only) */}
-      {isAuthenticated && weather && (
+      {!isAuthenticated ? (
+        <GuestLockedNotice
+          title="Live Weather, Mandi Rates & Real-Time Advisories Locked in Guest Mode"
+          role="FARMER"
+        />
+      ) : weather && (
         <div className="bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center shrink-0">

@@ -6,6 +6,7 @@ import { useLoginPrompt } from '../context/LoginPromptContext';
 import { RequestData } from '../types';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 import { Truck, CheckCircle2, MapPin } from 'lucide-react';
 
 const DeliveryPartnerPortal: React.FC = () => {
@@ -90,7 +91,12 @@ const DeliveryPartnerPortal: React.FC = () => {
       <div className="space-y-4">
         <h3 className="font-extrabold text-gray-900 uppercase text-xs">Assigned Delivery Orders</h3>
 
-        {loading ? (
+        {!isAuthenticated ? (
+          <GuestLockedNotice
+            title="Delivery Partner Consignments Locked in Guest Mode"
+            role="DELIVERY_PARTNER"
+          />
+        ) : loading ? (
           <div className="bg-white p-12 rounded-3xl text-center text-xs animate-pulse">Loading assigned delivery tasks...</div>
         ) : assignedDeliveries.length === 0 ? (
           <div className="bg-white p-8 rounded-3xl text-center text-xs text-gray-500">No active delivery assignments.</div>

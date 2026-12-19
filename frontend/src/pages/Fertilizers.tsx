@@ -11,6 +11,7 @@ import SpeechMicButton from '../components/SpeechMicButton';
 import { Search, ShoppingCart, Check, TestTube, Filter, ShieldCheck, ScanLine } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 
 const Fertilizers: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -25,6 +26,11 @@ const Fertilizers: React.FC = () => {
   const [addedIds, setAddedIds] = useState<string[]>([]);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setProducts([]);
+      setLoading(false);
+      return;
+    }
     fetchProducts();
 
     // Real-time auto-poll every 3s so newly uploaded shop products appear live!
@@ -33,7 +39,7 @@ const Fertilizers: React.FC = () => {
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [category]);
+  }, [category, isAuthenticated]);
 
   const fetchProducts = async () => {
     setLoading(true);
@@ -42,6 +48,10 @@ const Fertilizers: React.FC = () => {
   };
 
   const fetchProductsSilently = async () => {
+    if (!isAuthenticated) {
+      setProducts([]);
+      return;
+    }
     try {
       const url = `/api/products?category=${category}&search=${encodeURIComponent(search)}`;
       const res = await fetch(url, { headers: getAuthHeaders(false) });
@@ -127,7 +137,12 @@ const Fertilizers: React.FC = () => {
       </div>
 
       {/* Product Cards Grid */}
-      {loading ? (
+      {!isAuthenticated ? (
+        <GuestLockedNotice
+          title="Fertilizers & Agro-Inputs Catalog Locked in Guest Mode"
+          role="FARMER"
+        />
+      ) : loading ? (
         <div className="bg-white p-12 rounded-3xl border border-agri-100 text-center text-agri-700 font-bold text-sm animate-pulse">
           Loading AgriSmart Input Catalog...
         </div>

@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
 import SpeechMicButton from '../components/SpeechMicButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 import { 
   getAllStates, 
   getDistrictsForState, 
@@ -198,8 +199,13 @@ const AquacultureDashboard: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!isAuthenticated || !user) {
+      setMandiItems([]);
+      setMandiLoading(false);
+      return;
+    }
     fetchMandiPrices(selectedState, selectedDistrict, selectedDate);
-  }, [selectedState, selectedDistrict, selectedDate]);
+  }, [selectedState, selectedDistrict, selectedDate, isAuthenticated, user]);
 
   // Booking Modal State
   const [selectedService, setSelectedService] = useState<{ title: string; category: string; price?: string } | null>(null);
@@ -583,7 +589,12 @@ const AquacultureDashboard: React.FC = () => {
                 </div>
 
                 {/* Live Real Data Grid with 1kg and 100kg Rates */}
-                {mandiLoading ? (
+                {!isAuthenticated ? (
+                  <GuestLockedNotice
+                    title="Live Fish, Carps & Shrimp Mandi Rates Locked in Guest Mode"
+                    role="AQUACULTURE"
+                  />
+                ) : mandiLoading ? (
                   <div className="py-16 flex flex-col items-center justify-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200">
                     <RefreshCw className="w-8 h-8 text-cyan-600 animate-spin" />
                     <span className="text-xs font-bold text-slate-700">

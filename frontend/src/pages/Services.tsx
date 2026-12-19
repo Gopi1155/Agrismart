@@ -10,9 +10,10 @@ import SpeechMicButton from '../components/SpeechMicButton';
 import { Wrench, Calendar, MapPin, CheckCircle2, ShieldCheck, Search } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 
 const ServicesPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { requireLogin } = useLoginPrompt();
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -32,6 +33,11 @@ const ServicesPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setServiceList([]);
+      setLoading(false);
+      return;
+    }
     fetchServices();
 
     // Real-time auto-poll every 3s so newly uploaded technical services appear live!
@@ -40,7 +46,7 @@ const ServicesPage: React.FC = () => {
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [catFilter, targetFilter]);
+  }, [catFilter, targetFilter, isAuthenticated]);
 
   const fetchServices = async () => {
     setLoading(true);
@@ -49,6 +55,10 @@ const ServicesPage: React.FC = () => {
   };
 
   const fetchServicesSilently = async () => {
+    if (!isAuthenticated) {
+      setServiceList([]);
+      return;
+    }
     try {
       const districtParam = user?.district ? `&district=${encodeURIComponent(user.district)}` : '';
       const url = `/api/services?category=${catFilter}&serviceTarget=${targetFilter}${districtParam}&search=${encodeURIComponent(search)}`;
@@ -220,7 +230,12 @@ const ServicesPage: React.FC = () => {
       </div>
 
       {/* Grid */}
-      {loading ? (
+      {!isAuthenticated ? (
+        <GuestLockedNotice
+          title="Farm & Drone Services Catalog Locked in Guest Mode"
+          role="FARMER"
+        />
+      ) : loading ? (
         <div className="bg-white p-12 rounded-3xl border border-agri-100 text-center text-agri-700 font-bold text-sm animate-pulse">
           Loading AgriSmart Service Catalog...
         </div>

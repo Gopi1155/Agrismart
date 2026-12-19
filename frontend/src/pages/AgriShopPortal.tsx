@@ -7,6 +7,7 @@ import { RequestData } from '../types';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
 import SpeechMicButton from '../components/SpeechMicButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 import { Store, CheckCircle2, Clock, PackageCheck, Plus, Headphones, Upload } from 'lucide-react';
 
 const AgriShopPortal: React.FC = () => {
@@ -34,28 +35,30 @@ const AgriShopPortal: React.FC = () => {
     localStorage.setItem('agrismart_selected_role', 'AGRI_SHOP');
     localStorage.setItem('agrismart_guest_role', 'AGRI_SHOP');
     fetchData();
-  }, []);
+  }, [isAuthenticated]);
 
   const fetchData = async () => {
+    const token = localStorage.getItem('agrismart_token');
+    if (!isAuthenticated || !token) {
+      setAssignedRequests([]);
+      setMyProducts([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const token = localStorage.getItem('agrismart_token');
-      if (isAuthenticated && token) {
-        const resReq = await fetch('/api/requests', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const dataReq = await resReq.json();
-        if (dataReq.success) {
-          setAssignedRequests(dataReq.data);
-        }
-      } else {
-        setAssignedRequests([]);
+      const resReq = await fetch('/api/requests', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const dataReq = await resReq.json();
+      if (dataReq.success) {
+        setAssignedRequests(dataReq.data);
       }
 
-      // Fetch shop products (read-only catalog)
-      const resProd = await fetch('/api/products', token ? {
+      // Fetch shop products
+      const resProd = await fetch('/api/products', {
         headers: { 'Authorization': `Bearer ${token}` }
-      } : undefined);
+      });
       const dataProd = await resProd.json();
       if (dataProd.success) {
         setMyProducts(dataProd.data);
@@ -176,6 +179,13 @@ const AgriShopPortal: React.FC = () => {
 
       <AgriSmartBanner />
 
+      {!isAuthenticated ? (
+        <GuestLockedNotice
+          title="Agri-Shop Live Inventory & Orders Locked in Guest Mode"
+          role="AGRI_SHOP"
+        />
+      ) : (
+        <>
       {/* Uploaded Shop Stock Section */}
       <div className="bg-white p-6 rounded-3xl border border-agri-100 shadow-sm space-y-4">
         <div className="flex justify-between items-center">
@@ -273,6 +283,8 @@ const AgriShopPortal: React.FC = () => {
           ))
         )}
       </div>
+        </>
+      )}
 
       {/* Modal: Upload New Stock */}
       {showAddModal && (

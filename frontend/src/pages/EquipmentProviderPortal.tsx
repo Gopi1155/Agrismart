@@ -7,6 +7,7 @@ import { RequestData } from '../types';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
 import SpeechMicButton from '../components/SpeechMicButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 import { Tractor, CheckCircle2, Plus, Wrench, Shield, Phone, AlertCircle, Headphones } from 'lucide-react';
 
 const EquipmentProviderPortal: React.FC = () => {
@@ -31,28 +32,30 @@ const EquipmentProviderPortal: React.FC = () => {
     localStorage.setItem('agrismart_selected_role', 'EQUIPMENT_PROVIDER');
     localStorage.setItem('agrismart_guest_role', 'EQUIPMENT_PROVIDER');
     fetchData();
-  }, []);
+  }, [isAuthenticated]);
 
   const fetchData = async () => {
+    const token = localStorage.getItem('agrismart_token');
+    if (!isAuthenticated || !token) {
+      setAssignedRequests([]);
+      setMyEquipment([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const token = localStorage.getItem('agrismart_token');
-      if (isAuthenticated && token) {
-        const resReq = await fetch('/api/requests', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const dataReq = await resReq.json();
-        if (dataReq.success) {
-          setAssignedRequests(dataReq.data);
-        }
-      } else {
-        setAssignedRequests([]);
+      const resReq = await fetch('/api/requests', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const dataReq = await resReq.json();
+      if (dataReq.success) {
+        setAssignedRequests(dataReq.data);
       }
 
-      // Fetch equipment (read-only catalog)
-      const resEq = await fetch('/api/equipment', token ? {
+      // Fetch equipment
+      const resEq = await fetch('/api/equipment', {
         headers: { 'Authorization': `Bearer ${token}` }
-      } : undefined);
+      });
       const dataEq = await resEq.json();
       if (dataEq.success) {
         setMyEquipment(dataEq.data);
@@ -162,6 +165,13 @@ const EquipmentProviderPortal: React.FC = () => {
 
       <AgriSmartBanner />
 
+      {!isAuthenticated ? (
+        <GuestLockedNotice
+          title="Equipment Fleet & Bookings Locked in Guest Mode"
+          role="EQUIPMENT_PROVIDER"
+        />
+      ) : (
+        <>
       {/* Uploaded Machinery Inventory Section */}
       <div className="bg-white p-6 rounded-3xl border border-agri-100 shadow-sm space-y-4">
         <div className="flex justify-between items-center">
@@ -243,6 +253,8 @@ const EquipmentProviderPortal: React.FC = () => {
           ))
         )}
       </div>
+        </>
+      )}
 
       {/* Modal: Add New Equipment */}
       {showAddModal && (

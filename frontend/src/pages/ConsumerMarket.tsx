@@ -6,10 +6,11 @@ import { useLoginPrompt } from '../context/LoginPromptContext';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
 import SpeechMicButton from '../components/SpeechMicButton';
+import GuestLockedNotice from '../components/GuestLockedNotice';
 import { ShoppingBag, CheckCircle2, ShieldCheck } from 'lucide-react';
 
 const ConsumerMarket: React.FC = () => {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { requireLogin } = useLoginPrompt();
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -28,6 +29,10 @@ const ConsumerMarket: React.FC = () => {
   const [availableCrops, setAvailableCrops] = useState<any[]>([]);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setAvailableCrops([]);
+      return;
+    }
     fetch('/api/requests/available-crops')
       .then((res) => res.json())
       .then((data) => {
@@ -36,7 +41,7 @@ const ConsumerMarket: React.FC = () => {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [isAuthenticated]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +111,12 @@ const ConsumerMarket: React.FC = () => {
 
       <AgriSmartBanner />
 
-      {availableCrops.length > 0 && (
+      {!isAuthenticated ? (
+        <GuestLockedNotice
+          title="Live Farmer Harvest Produce & Consumer Orders Locked in Guest Mode"
+          role="CONSUMER"
+        />
+      ) : availableCrops.length > 0 && (
         <div className="bg-white p-6 rounded-3xl border border-emerald-200 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-emerald-100 pb-2">
             <h3 className="font-extrabold text-emerald-900 uppercase tracking-wider text-sm flex items-center gap-2">

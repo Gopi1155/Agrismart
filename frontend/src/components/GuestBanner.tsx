@@ -35,7 +35,7 @@ const GuestBanner: React.FC = () => {
         <div className="flex items-center gap-2 font-semibold">
           <Eye className="w-4 h-4 text-amber-600 shrink-0" />
           <span>
-            Guest Visitor Mode (View Only) — Browsing enabled. Confirmed Login is compulsory across all roles to submit requests, place orders, book services, or run AI tools.
+            Guest Visitor Mode — Real-time data (Mandi Prices, Weather, Live Catalogs &amp; Requests) is hidden across all roles. Login or Register to view live data.
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
