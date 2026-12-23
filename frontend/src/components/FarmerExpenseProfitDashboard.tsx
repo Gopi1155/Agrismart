@@ -10,12 +10,14 @@ import {
   CheckCircle2,
   Plus,
   RotateCcw,
+  RefreshCw,
   Lock
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
-import { getFarmProfitStrings } from '../utils/farmProfitTranslations';
+import { getAuthHeaders } from '../utils/authFetch';
+import { getFarmProfitStrings, REAL_SYNC_LABELS } from '../utils/farmProfitTranslations';
 
 interface CropBudgetPlan {
   id: string;
@@ -31,33 +33,17 @@ interface CropBudgetPlan {
 
 type YieldScenario = 'projected' | 'conservative' | 'high';
 
-const DEFAULT_PLANS = (baseAcres: number): CropBudgetPlan[] => {
-  const ac = Math.max(1, Number(baseAcres) || 2);
-  return [
-    {
-      id: 'paddy',
-      cropName: 'Paddy / Rice',
-      acres: ac,
-      seedCost: Math.round(2800 * ac),
-      fertilizerCost: Math.round(5200 * ac),
-      labourCost: Math.round(7500 * ac),
-      equipmentCost: Math.round(4500 * ac),
-      waterElectricityCost: Math.round(2200 * ac),
-      expectedRevenue: Math.round(48000 * ac)
-    },
-    {
-      id: 'cotton',
-      cropName: 'Cotton',
-      acres: Math.max(1, Math.round(ac * 0.5)),
-      seedCost: Math.round(3200 * Math.max(1, Math.round(ac * 0.5))),
-      fertilizerCost: Math.round(5800 * Math.max(1, Math.round(ac * 0.5))),
-      labourCost: Math.round(8500 * Math.max(1, Math.round(ac * 0.5))),
-      equipmentCost: Math.round(4000 * Math.max(1, Math.round(ac * 0.5))),
-      waterElectricityCost: Math.round(1800 * Math.max(1, Math.round(ac * 0.5))),
-      expectedRevenue: Math.round(52000 * Math.max(1, Math.round(ac * 0.5)))
-    }
-  ];
-};
+const createEmptyPlan = (baseAcres: number, cropName = 'My Crop'): CropBudgetPlan => ({
+  id: `crop_${cropName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'main'}`,
+  cropName,
+  acres: Math.max(0, Number(baseAcres) || 0),
+  seedCost: 0,
+  fertilizerCost: 0,
+  labourCost: 0,
+  equipmentCost: 0,
+  waterElectricityCost: 0,
+  expectedRevenue: 0
+});
 
 const COST_COLORS = [
   { key: 'seedCost', color: '#E11D48', labelKey: 'seedCost' },
@@ -72,8 +58,17 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
   const { language } = useLanguage();
   const { requireLogin } = useLoginPrompt();
   const s = getFarmProfitStrings(language);
+  const syncCopy = REAL_SYNC_LABELS[language] || REAL_SYNC_LABELS.en!;
 
-  const storageKey = `agrismart_farm_budget_${user?.id || 'farmer'}`;
+  const storageKey = `agrismart_real_farm_budget_${user?.id || 'farmer'}`;
+
+  const [hasSavedLocal, setHasSavedLocal] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem(storageKey));
+    } catch {
+      return false;
+    }
+  });
 
   const [plans, setPlans] = useState<CropBudgetPlan[]>(() => {
     try {
@@ -83,9 +78,9 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
         if (Array.isArray(parsed?.plans) && parsed.plans.length > 0) return parsed.plans;
       }
     } catch {
-      // Fallback to default crop plans.
+      // Fallback to zeroed plan with real farmer acreage.
     }
-    return DEFAULT_PLANS(Number(user?.landArea) || 2);
+    return [createEmptyPlan(Number(user?.landArea) || 0, 'My Crop')];
   });
 
   const [yieldScenario, setYieldScenario] = useState<YieldScenario>(() => {
@@ -101,16 +96,97 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
     return 'projected';
   });
 
-  const [selectedPlanId, setSelectedPlanId] = useState<string>('paddy');
+  const [selectedPlanId, setSelectedPlanId] = useState<string>(() => plans[0]?.id || 'ALL');
   const [newCropName, setNewCropName] = useState('');
   const [showAddCrop, setShowAddCrop] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [liveMandiInfo, setLiveMandiInfo] = useState<{ crop: string; modalPrice: number; market: string } | null>(null);
 
   useEffect(() => {
     if (!plans.some((p) => p.id === selectedPlanId) && selectedPlanId !== 'ALL') {
       setSelectedPlanId(plans[0]?.id || 'ALL');
     }
   }, [plans, selectedPlanId]);
+
+  // Sync real AgriSmart farmer orders & live district Mandi rates
+  const syncRealTelemetry = async (overwriteInputs = false) => {
+    if (!isAuthenticated) return;
+    setSyncing(true);
+    try {
+      const headers = getAuthHeaders();
+      const dist = encodeURIComponent(user?.district || 'Guntur');
+      const st = encodeURIComponent(user?.state || 'Andhra Pradesh');
+
+      const [reqRes, mandiRes] = await Promise.all([
+        fetch('/api/requests', { headers }).catch(() => null),
+        fetch(`/api/mandi?state=${st}&district=${dist}`, { headers }).catch(() => null)
+      ]);
+
+      const reqData = reqRes && reqRes.ok ? await reqRes.json().catch(() => null) : null;
+      const mandiData = mandiRes && mandiRes.ok ? await mandiRes.json().catch(() => null) : null;
+
+      const mandiRows = Array.isArray(mandiData?.data) ? mandiData.data : [];
+      if (mandiRows[0]) {
+        setLiveMandiInfo({
+          crop: String(mandiRows[0].commodity || ''),
+          modalPrice: Number(mandiRows[0].modalPrice || 0),
+          market: String(mandiRows[0].market || user?.district || '')
+        });
+      }
+
+      if (overwriteInputs && Array.isArray(reqData?.data)) {
+        const myReqs = reqData.data.filter(
+          (r: any) => !user?.id || String(r.requesterId?._id || r.requesterId || '') === String(user.id)
+        );
+
+        let realFertOrSeed = 0;
+        let realEquipment = 0;
+        let realCropRevenue = 0;
+        let primaryCropName = 'My Crop';
+
+        for (const r of myReqs) {
+          const rType = String(r.requestType || '').toUpperCase();
+          const amt = Number(r.totalAmount || 0);
+          if (rType.includes('FERTILIZER')) {
+            realFertOrSeed += amt;
+          } else if (rType.includes('EQUIPMENT')) {
+            realEquipment += amt;
+          } else if (rType.includes('CROP')) {
+            const cropQty = Number(r.cropDetails?.quantity || 0);
+            const expPrice = Number(r.cropDetails?.expectedPrice || 0);
+            realCropRevenue += amt > 0 ? amt : cropQty * expPrice;
+            if (r.cropDetails?.cropName) primaryCropName = String(r.cropDetails.cropName);
+          }
+        }
+
+        const syncedPlan: CropBudgetPlan = {
+          id: `crop_${primaryCropName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'main'}`,
+          cropName: primaryCropName,
+          acres: Number(user?.landArea) || 0,
+          seedCost: 0,
+          fertilizerCost: Math.round(realFertOrSeed),
+          labourCost: 0,
+          equipmentCost: Math.round(realEquipment),
+          waterElectricityCost: 0,
+          expectedRevenue: Math.round(realCropRevenue)
+        };
+
+        setPlans([syncedPlan]);
+        setSelectedPlanId(syncedPlan.id);
+      }
+    } catch {
+      // Keep clean zero state if backend is unreachable.
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void syncRealTelemetry(!hasSavedLocal);
+    }
+  }, [isAuthenticated, user?.id]);
 
   const activeEditPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
 
@@ -180,6 +256,7 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
     if (!requireLogin('save farm financial analytics', 'FARMER')) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify({ plans, yieldScenario }));
+      setHasSavedLocal(true);
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 3000);
     } catch {
@@ -191,29 +268,20 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
     if (!requireLogin('add crop budget plan', 'FARMER')) return;
     const name = newCropName.trim();
     if (!name) return;
-    const id = `crop_${Date.now()}`;
-    const nextPlan: CropBudgetPlan = {
-      id,
-      cropName: name,
-      acres: 1,
-      seedCost: 2500,
-      fertilizerCost: 4500,
-      labourCost: 6500,
-      equipmentCost: 3500,
-      waterElectricityCost: 1800,
-      expectedRevenue: 42000
-    };
+    const nextPlan = createEmptyPlan(Number(user?.landArea) || 0, name);
+    nextPlan.id = `crop_${Date.now()}`;
     setPlans((prev) => [...prev, nextPlan]);
-    setSelectedPlanId(id);
+    setSelectedPlanId(nextPlan.id);
     setNewCropName('');
     setShowAddCrop(false);
   };
 
   const handleReset = () => {
-    const fresh = DEFAULT_PLANS(Number(user?.landArea) || 2);
+    const fresh = [createEmptyPlan(Number(user?.landArea) || 0, 'My Crop')];
     setPlans(fresh);
     setSelectedPlanId(fresh[0].id);
     setYieldScenario('projected');
+    setHasSavedLocal(false);
     try {
       localStorage.removeItem(storageKey);
     } catch {
@@ -227,7 +295,6 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
     return val < 0 ? `-₹${formatted}` : `₹${formatted}`;
   };
 
-  // SVG Donut chart arc segments
   const donutSegments = useMemo(() => {
     const total = summary.totalExpenses || 1;
     const radius = 52;
@@ -296,7 +363,6 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
 
   return (
     <section className="space-y-4">
-      {/* Filter & Cost Input Card */}
       <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -309,20 +375,36 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
                     ? s.yieldConservative
                     : s.yieldHigh}
               </span>
-              <span
-                className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
-                  summary.netProfit >= 0
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-rose-50 text-rose-700 border-rose-200'
-                }`}
-              >
-                {summary.netProfit >= 0 ? s.profitBadge : s.lossBadge}
-              </span>
+              {(summary.expectedRevenue > 0 || summary.totalExpenses > 0) && (
+                <span
+                  className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
+                    summary.netProfit >= 0
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                  }`}
+                >
+                  {summary.netProfit >= 0 ? s.profitBadge : s.lossBadge}
+                </span>
+              )}
             </div>
-            <p className="text-xs text-[#64748B] mt-1">{s.subtitle}</p>
+            <p className="text-xs text-[#64748B] mt-1">{syncCopy.noFakeNote}</p>
+            {liveMandiInfo && liveMandiInfo.modalPrice > 0 && (
+              <p className="text-[11px] font-bold text-emerald-700 mt-1">
+                Live District Mandi Reference ({liveMandiInfo.market}): {liveMandiInfo.crop} — ₹{liveMandiInfo.modalPrice}/qtl
+              </p>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void syncRealTelemetry(true)}
+              disabled={syncing}
+              className="text-xs font-bold px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              <span>{syncing ? syncCopy.syncing : syncCopy.syncBtn}</span>
+            </button>
             <button
               type="button"
               onClick={() => setShowAddCrop(!showAddCrop)}
@@ -363,7 +445,6 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
         )}
 
         <form onSubmit={handleSaveAndRun} className="space-y-4">
-          {/* Row 1: Filters & Crop Selector */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-[#64748B] mb-1">{s.yieldLabel}</label>
@@ -400,8 +481,8 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
               </label>
               <input
                 type="number"
-                min="0.5"
-                step="0.5"
+                min="0"
+                step="0.1"
                 value={activeEditPlan.acres}
                 onChange={(e) => updatePlanField('acres', e.target.value)}
                 className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2.5 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
@@ -409,7 +490,6 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Row 2: Exact 6 Cost & Revenue Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-[#F8FAFC] border border-[#E2E8F0] p-4 rounded-2xl">
             <div>
               <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.seedCost}</label>
@@ -496,7 +576,7 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
         </form>
       </div>
 
-      {/* 6 KPI Metric Cards (Top colored border accent + icon badge, matching reference UI) */}
+      {/* 6 KPI Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="bg-white rounded-2xl border border-[#E2E8F0] border-t-4 border-t-[#0F766E] p-4 shadow-sm flex flex-col items-center text-center gap-2">
           <div className="w-9 h-9 rounded-xl bg-[#0F766E] text-white flex items-center justify-center shadow-sm">
@@ -559,9 +639,8 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* 2-Column Charts Grid: Revenue & Expenses Bar Chart + Expense Breakdown Donut */}
+      {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Left: Revenue, Expenses & Profit Bar Chart by Crop Plan */}
         <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-5 sm:p-6 space-y-4">
           <h3 className="text-sm font-black text-[#101828]">{s.chartBarTitle}</h3>
 
@@ -627,7 +706,6 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: Expense Breakdown Donut Chart */}
         <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-5 sm:p-6 space-y-4">
           <h3 className="text-sm font-black text-[#101828]">{s.chartDonutTitle}</h3>
 
