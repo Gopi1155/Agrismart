@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, SUPPORTED_LANGUAGES, LanguageCode } from '../context/LanguageContext';
-import { fetchAuthWithRetry, getAuthHeaders } from '../utils/authFetch';
+import { fetchAuthWithRetry, fetchBinaryWithRetry, getAuthHeaders } from '../utils/authFetch';
 import SpeechMicButton from './SpeechMicButton';
 
 interface AssistantMessage {
@@ -140,6 +140,9 @@ const MultilingualVoiceAssistant: React.FC = () => {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
 
   const shouldShow =
     isAuthenticated &&
@@ -148,6 +151,23 @@ const MultilingualVoiceAssistant: React.FC = () => {
     !HIDDEN_ROUTES.includes(location.pathname);
 
   const stopSpeaking = () => {
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      } catch {
+        // Ignore audio stop errors.
+      }
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -158,15 +178,11 @@ const MultilingualVoiceAssistant: React.FC = () => {
     setSpeakingId(null);
   };
 
-  const speakText = (msgId: string, text: string, langCode: LanguageCode = language) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const clean = String(text || '')
-      .replace(/[*#_`~>•]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!clean) return;
-
-    stopSpeaking();
+  const speakWithBrowserVoice = (msgId: string, clean: string, langCode: LanguageCode) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setSpeakingId(null);
+      return;
+    }
     try {
       const utterance = new SpeechSynthesisUtterance(clean);
       const targetLocale = TTS_LOCALE_MAP[langCode] || 'en-IN';
@@ -175,7 +191,7 @@ const MultilingualVoiceAssistant: React.FC = () => {
       const matchedVoice =
         voices.find((v) => v.lang.toLowerCase() === targetLocale.toLowerCase()) ||
         voices.find((v) => v.lang.toLowerCase().startsWith(`${langCode.toLowerCase()}-`)) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith('en-in'));
+        (langCode === 'en' ? voices.find((v) => v.lang.toLowerCase().startsWith('en')) : undefined);
       if (matchedVoice) {
         utterance.voice = matchedVoice;
       }
@@ -189,11 +205,65 @@ const MultilingualVoiceAssistant: React.FC = () => {
     }
   };
 
-  // Seed localized welcome message when language changes and chat is fresh
+  const speakText = async (msgId: string, text: string, langCode: LanguageCode = language) => {
+    const clean = String(text || '')
+      .replace(/[*#_`~>•]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return;
+
+    stopSpeaking();
+    setSpeakingId(msgId);
+
+    // Use real multilingual audio stream from backend for Indian languages so Telugu, Hindi, Tamil, etc.
+    // always speak clearly even when local OS voices are missing on desktop/mobile browsers.
+    const useServerAudio = langCode !== 'or' && langCode !== 'as';
+    if (useServerAudio && token) {
+      const controller = new AbortController();
+      ttsAbortRef.current = controller;
+      try {
+        const res = await fetchBinaryWithRetry('/api/ai/tts', {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ text: clean, language: langCode }),
+          signal: controller.signal
+        });
+        if (controller.signal.aborted) return;
+
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('audio')) {
+          const blob = await res.blob();
+          if (controller.signal.aborted) return;
+          const objectUrl = URL.createObjectURL(blob);
+          audioUrlRef.current = objectUrl;
+          const audio = new Audio(objectUrl);
+          audioRef.current = audio;
+          audio.onended = () => {
+            setSpeakingId((prev) => (prev === msgId ? null : prev));
+            if (audioUrlRef.current === objectUrl) {
+              URL.revokeObjectURL(objectUrl);
+              audioUrlRef.current = null;
+            }
+          };
+          audio.onerror = () => {
+            setSpeakingId((prev) => (prev === msgId ? null : prev));
+          };
+          await audio.play();
+          return;
+        }
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    speakWithBrowserVoice(msgId, clean, langCode);
+  };
+
+  // Seed & refresh localized welcome message whenever language changes
   useEffect(() => {
     const g = ASSISTANT_GREETINGS[language] || ASSISTANT_GREETINGS.en;
     setMessages((prev) => {
-      if (prev.length === 0 || (prev.length === 1 && prev[0].id === 'welcome_seed')) {
+      if (prev.length === 0) {
         return [
           {
             id: 'welcome_seed',
@@ -206,7 +276,17 @@ const MultilingualVoiceAssistant: React.FC = () => {
           }
         ];
       }
-      return prev;
+      return prev.map((m) =>
+        m.id === 'welcome_seed'
+          ? {
+              ...m,
+              text: g.welcome,
+              spokenText: g.welcome,
+              quickReplies: g.starters,
+              language
+            }
+          : m
+      );
     });
   }, [language]);
 

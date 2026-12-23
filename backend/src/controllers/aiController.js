@@ -1325,7 +1325,7 @@ User's Spoken/Typed Question:
 "${cleanQuery}"
 
 CRITICAL RULES:
-1. Write "reply", "spokenText", and all "quickReplies" STRICTLY in **${targetLanguageName}** (native script, natural conversational tone for farmers & rural users).
+1. Write "reply", "spokenText", and all "quickReplies" STRICTLY in **${targetLanguageName}** native script ONLY, EVEN IF the user typed or spoke their question in English or Romanized text. Do NOT respond in English unless target language is English.
 2. Keep "reply" practical, clear, and concise (2-5 short sentences or bullet points) so it is easy to read AND easy to listen to aloud.
 3. "spokenText" must be clean plain-text speech (no markdown asterisks, hashtags, or emojis) ready for Text-to-Speech in ${targetLanguageName}.
 4. Set "suggestedRoute" ONLY to one of: "", "/mandi-prices", "/disease-detection", "/predictive-analytics", "/product-scanner", "/crop-recommendation", "/fertilizers", "/equipment", "/services", "/sell-crop", "/consumer-market", "/aquaculture", "/my-requests".
@@ -1362,29 +1362,48 @@ Respond with valid JSON ONLY:
         ? `${mandiRows[0].commodity}: ₹${mandiRows[0].modalPrice}/qtl (${mandiRows[0].market || cleanDistrict}).`
         : '';
 
-      const fallbackReply = /weather|rain|temp|climate|వాతావరణం|मौसम|வானிலை|ಹವಾಮಾನ/i.test(cleanQuery)
+      const fallbackReply = /weather|rain|temp|climate|వాతావరణం|వర్షం|मौसम|बारिश|வானிலை|மழை|ಹವಾಮಾನ|ಮಳೆ|കാലാവസ്ഥ|हवामान|আবহাওয়া|હવામાન|ਮੌਸਮ|ପାଣିପାଗ|বতৰ|موسم/i.test(cleanQuery)
         ? `Live Weather in ${weatherLine} Plan spraying during calm, dry hours.`
-        : /mandi|price|rate|market|ధర|मंडी|விலை|ಬೆಲೆ/i.test(cleanQuery)
+        : /mandi|price|rate|market|ధర|మండి|మార్కెట్|मंडी|भाव|दाम|விலை|மண்டி|ಬೆಲೆ|ಮಂಡಿ|വില|മണ്ടി|भाव|দাম|ભાવ|ਭਾਅ|ଦର|দাম|منڈی|قیمت/i.test(cleanQuery)
           ? (mandiLine ? `Live Mandi Price: ${mandiLine} Check Mandi Prices page for full district rates.` : `Open Mandi Prices in AgriSmart to check live APMC rates for ${cleanDistrict}.`)
-          : `AgriSmart Assistant (${userRole} • ${cleanDistrict}): ${weatherLine} ${mandiLine} You can open Disease Detection, Crop Recommendation, Fertilizers, or Equipment Rentals from the menu.`;
+          : `AgriSmart Assistant (${cleanDistrict}): ${weatherLine} ${mandiLine} You can ask about mandi prices, crop diseases, fertilizers, or equipment.`;
 
       result = {
         reply: fallbackReply,
         spokenText: fallbackReply,
-        quickReplies: ['Mandi prices today', 'Weather & spray check', 'Crop advice'],
-        suggestedRoute: /mandi|price/i.test(cleanQuery)
+        quickReplies: ['Mandi prices today', 'Weather and spray check', 'Crop advice'],
+        suggestedRoute: /mandi|price|ధర|మండి|मंडी|भाव|விலை|ಬೆಲೆ/i.test(cleanQuery)
           ? '/mandi-prices'
-          : /disease|leaf|pest/i.test(cleanQuery)
+          : /disease|leaf|pest|తెగులు|ఆకు|रोग|பூச்சி|ರೋಗ/i.test(cleanQuery)
             ? '/disease-detection'
             : ''
       };
     }
 
-    const reply = String(result.reply || '').trim();
-    const spokenText = String(result.spokenText || reply)
+    let reply = String(result.reply || '').trim();
+    let spokenText = String(result.spokenText || reply)
       .replace(/[*#_`~>•]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+    let quickReplies = Array.isArray(result.quickReplies) ? result.quickReplies.slice(0, 3) : [];
+
+    // Ensure non-English requests ALWAYS reply in the selected Indian script even on fallback or English LLM drift
+    const needsTranslation = (() => {
+      if (langCode === 'en' || !reply) return false;
+      const latinCount = (reply.match(/[A-Za-z]/g) || []).length;
+      const nonAsciiCount = (reply.match(/[^\x00-\x7F]/g) || []).length;
+      return nonAsciiCount === 0 || latinCount > nonAsciiCount * 1.4;
+    })();
+
+    if (needsTranslation) {
+      const [trReply, ...trQuick] = await Promise.all([
+        translateTextViaGoogle(reply, langCode),
+        ...quickReplies.map((q) => translateTextViaGoogle(String(q || ''), langCode))
+      ]);
+      reply = trReply;
+      spokenText = trReply.replace(/[*#_`~>•]/g, ' ').replace(/\s+/g, ' ').trim();
+      quickReplies = trQuick;
+    }
 
     return res.json({
       success: true,
@@ -1392,12 +1411,105 @@ Respond with valid JSON ONLY:
       languageName: targetLanguageName,
       reply,
       spokenText,
-      quickReplies: Array.isArray(result.quickReplies) ? result.quickReplies.slice(0, 3) : [],
+      quickReplies,
       suggestedRoute: typeof result.suggestedRoute === 'string' ? result.suggestedRoute : '',
       modelUsed
     });
   } catch (error) {
     console.error('Voice assistant error:', error);
     return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const translateTextViaGoogle = async (text, targetLang) => {
+  const clean = String(text || '').trim();
+  if (!clean || !targetLang || targetLang === 'en') return clean;
+  try {
+    const resp = await axios.get('https://translate.googleapis.com/translate_a/single', {
+      params: { client: 'gtx', sl: 'auto', tl: targetLang, dt: 't', q: clean },
+      timeout: 2500
+    });
+    const parts = Array.isArray(resp.data?.[0]) ? resp.data[0] : null;
+    if (!parts) return clean;
+    const translated = parts.map((seg) => (Array.isArray(seg) ? seg[0] || '' : '')).join('').trim();
+    return translated || clean;
+  } catch {
+    return clean;
+  }
+};
+
+const splitTtsChunks = (text, maxLen = 175) => {
+  const cleaned = String(text || '')
+    .replace(/[*#_`~>•]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return [];
+
+  const chunks = [];
+  let remaining = cleaned;
+  while (remaining.length > 0 && chunks.length < 6) {
+    if (remaining.length <= maxLen) {
+      chunks.push(remaining);
+      break;
+    }
+    const slice = remaining.slice(0, maxLen);
+    let cut = Math.max(slice.lastIndexOf('।'), slice.lastIndexOf('.'), slice.lastIndexOf('?'), slice.lastIndexOf('!'), slice.lastIndexOf(','));
+    if (cut < 40) cut = slice.lastIndexOf(' ');
+    if (cut < 20) cut = maxLen;
+    chunks.push(remaining.slice(0, cut + 1).trim());
+    remaining = remaining.slice(cut + 1).trim();
+  }
+  return chunks.filter(Boolean);
+};
+
+const TTS_SUPPORTED_CODES = new Set(['en', 'te', 'hi', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'ur']);
+
+// @desc    Multilingual Text-to-Speech audio stream for Voice Assistant
+// @route   POST /api/ai/tts
+// @access  Private (Authenticated users)
+exports.synthesizeSpeech = async (req, res) => {
+  try {
+    const { text = '', language = 'en' } = req.body || {};
+    const langCode = String(language || 'en').trim().toLowerCase();
+    if (!TTS_SUPPORTED_CODES.has(langCode)) {
+      return res.status(422).json({
+        success: false,
+        unsupported: true,
+        message: 'Server TTS audio is unavailable for this script; using browser speech.'
+      });
+    }
+
+    const chunks = splitTtsChunks(text);
+    if (chunks.length === 0) {
+      return res.status(400).json({ success: false, message: 'Text is required for speech synthesis.' });
+    }
+
+    const audioBuffers = [];
+    for (const chunk of chunks) {
+      const ttsResp = await axios.get('https://translate.google.com/translate_tts', {
+        params: { ie: 'UTF-8', client: 'tw-ob', tl: langCode, q: chunk },
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        responseType: 'arraybuffer',
+        timeout: 5000
+      });
+      if (ttsResp.data) {
+        audioBuffers.push(Buffer.from(ttsResp.data));
+      }
+    }
+
+    if (audioBuffers.length === 0) {
+      return res.status(502).json({ success: false, message: 'Could not generate speech audio.' });
+    }
+
+    const combined = Buffer.concat(audioBuffers);
+    res.set({
+      'Content-Type': 'audio/mpeg',
+      'Content-Length': combined.length,
+      'Cache-Control': 'no-store'
+    });
+    return res.send(combined);
+  } catch (error) {
+    console.warn('TTS synthesis fallback error:', error.message);
+    return res.status(502).json({ success: false, message: 'Speech audio temporarily unavailable.' });
   }
 };

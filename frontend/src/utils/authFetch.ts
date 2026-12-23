@@ -73,3 +73,19 @@ export async function fetchAuthWithRetry(
 
   throw lastError instanceof Error ? lastError : new Error('Request failed');
 }
+
+/**
+ * Fetches a binary endpoint (such as MP3 speech audio) with automatic fallback to Render
+ * when Vercel's proxy returns a transient gateway error.
+ */
+export async function fetchBinaryWithRetry(
+  url: string,
+  init: RequestInit
+): Promise<Response> {
+  const directRenderUrl = getDirectRenderUrl(url);
+  let res = await fetch(url, init);
+  if ((!res.ok && res.status >= 500) && directRenderUrl) {
+    res = await fetch(directRenderUrl, init);
+  }
+  return res;
+}
