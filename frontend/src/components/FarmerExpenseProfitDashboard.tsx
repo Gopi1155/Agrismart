@@ -18,6 +18,20 @@ import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
 import { getFarmProfitStrings, REAL_SYNC_LABELS } from '../utils/farmProfitTranslations';
+import SpeechMicButton from './SpeechMicButton';
+
+const parseSpokenAmount = (spoken: string): string => {
+  const cleaned = String(spoken || '').replace(/,/g, '').trim();
+  const numMatch = cleaned.match(/\d+(?:\.\d+)?/);
+  if (numMatch) {
+    let val = parseFloat(numMatch[0]);
+    if (/lakh|lac/i.test(cleaned)) val *= 100000;
+    else if (/thousand|k\b/i.test(cleaned)) val *= 1000;
+    else if (/hundred/i.test(cleaned)) val *= 100;
+    return String(Math.round(val));
+  }
+  return '';
+};
 
 interface CropBudgetPlan {
   id: string;
@@ -427,13 +441,21 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
 
         {showAddCrop && (
           <div className="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 p-3 rounded-2xl">
-            <input
-              type="text"
-              value={newCropName}
-              onChange={(e) => setNewCropName(e.target.value)}
-              placeholder={s.customCropPlaceholder}
-              className="flex-1 min-w-[180px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-            />
+            <div className="relative flex-1 min-w-[180px]">
+              <input
+                type="text"
+                value={newCropName}
+                onChange={(e) => setNewCropName(e.target.value)}
+                placeholder={s.customCropPlaceholder}
+                className="w-full bg-white border border-slate-300 rounded-xl pl-3 pr-10 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              />
+              <SpeechMicButton
+                value={newCropName}
+                onResult={setNewCropName}
+                mode="replace"
+                ariaLabel={s.customCropPlaceholder}
+              />
+            </div>
             <button
               type="button"
               onClick={handleAddCropPlan}
@@ -491,71 +513,48 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-[#F8FAFC] border border-[#E2E8F0] p-4 rounded-2xl">
-            <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.seedCost}</label>
-              <input
-                type="number"
-                min="0"
-                value={activeEditPlan.seedCost}
-                onChange={(e) => updatePlanField('seedCost', e.target.value)}
-                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.fertilizerCost}</label>
-              <input
-                type="number"
-                min="0"
-                value={activeEditPlan.fertilizerCost}
-                onChange={(e) => updatePlanField('fertilizerCost', e.target.value)}
-                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.labourCost}</label>
-              <input
-                type="number"
-                min="0"
-                value={activeEditPlan.labourCost}
-                onChange={(e) => updatePlanField('labourCost', e.target.value)}
-                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.equipmentCost}</label>
-              <input
-                type="number"
-                min="0"
-                value={activeEditPlan.equipmentCost}
-                onChange={(e) => updatePlanField('equipmentCost', e.target.value)}
-                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.waterElectricityCost}</label>
-              <input
-                type="number"
-                min="0"
-                value={activeEditPlan.waterElectricityCost}
-                onChange={(e) => updatePlanField('waterElectricityCost', e.target.value)}
-                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-[#0F766E] mb-1">{s.expectedRevenue}</label>
-              <input
-                type="number"
-                min="0"
-                value={activeEditPlan.expectedRevenue}
-                onChange={(e) => updatePlanField('expectedRevenue', e.target.value)}
-                className="w-full bg-white border-2 border-emerald-400 rounded-xl px-3 py-2 text-xs font-black text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
+            {(
+              [
+                { field: 'seedCost', label: s.seedCost, highlight: false },
+                { field: 'fertilizerCost', label: s.fertilizerCost, highlight: false },
+                { field: 'labourCost', label: s.labourCost, highlight: false },
+                { field: 'equipmentCost', label: s.equipmentCost, highlight: false },
+                { field: 'waterElectricityCost', label: s.waterElectricityCost, highlight: false },
+                { field: 'expectedRevenue', label: s.expectedRevenue, highlight: true }
+              ] as const
+            ).map(({ field, label, highlight }) => {
+              const rawNum = Number(activeEditPlan[field]) || 0;
+              return (
+                <div key={field}>
+                  <label className={`block text-[11px] font-bold mb-1 ${highlight ? 'text-[#0F766E]' : 'text-[#334155]'}`}>
+                    {label}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      value={rawNum === 0 ? '' : rawNum}
+                      onChange={(e) => updatePlanField(field, e.target.value)}
+                      className={`w-full bg-white rounded-xl pl-3 pr-10 py-2 text-xs focus:outline-none ${
+                        highlight
+                          ? 'border-2 border-emerald-400 font-black text-emerald-900 focus:ring-2 focus:ring-emerald-500'
+                          : 'border border-[#CBD5E1] font-bold text-[#101828] focus:ring-2 focus:ring-[#0D9488]'
+                      }`}
+                    />
+                    <SpeechMicButton
+                      value={rawNum === 0 ? '' : String(rawNum)}
+                      onResult={(spoken) => {
+                        const parsed = parseSpokenAmount(spoken);
+                        if (parsed) updatePlanField(field, parsed);
+                      }}
+                      mode="replace"
+                      ariaLabel={`Speak ${label}`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
