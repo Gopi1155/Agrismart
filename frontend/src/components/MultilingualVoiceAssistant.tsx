@@ -254,12 +254,24 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
       const controller = new AbortController();
       ttsAbortRef.current = controller;
       try {
-        const res = await fetchBinaryWithRetry('/api/ai/tts', {
+        const isLocal =
+          typeof window !== 'undefined' &&
+          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+        const ttsEndpoint = isLocal ? '/api/ai/tts' : '/api/tts';
+        let res = await fetchBinaryWithRetry(ttsEndpoint, {
           method: 'POST',
           headers: getAuthHeaders(),
           body: JSON.stringify({ text: clean, language: langCode }),
           signal: controller.signal
         });
+        if (!res.ok && !isLocal) {
+          res = await fetchBinaryWithRetry('/api/ai/tts', {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ text: clean, language: langCode }),
+            signal: controller.signal
+          });
+        }
         if (controller.signal.aborted) return;
 
         const contentType = res.headers.get('content-type') || '';
