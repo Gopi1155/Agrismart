@@ -40,12 +40,28 @@ const AI_LANGUAGE_NAMES = {
   ur: 'Urdu (اردو)'
 };
 
-// Multi-model Gemini caller with priority order and visual image analysis support
-async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg', options = {}) {
-  const apiKey = process.env.AI_API_KEY;
-  if (!apiKey) return null;
+/**
+ * Resolves candidate Gemini API keys for a dedicated analyzer env var first,
+ * falling back to shared AI_API_KEY (supports comma-separated backup keys).
+ */
+const resolveAiApiKeys = (envVarName) => {
+  const rawSources = [
+    envVarName ? process.env[envVarName] : '',
+    process.env.AI_API_KEY
+  ];
+  const keys = rawSources
+    .flatMap((val) => String(val || '').split(','))
+    .map((k) => k.trim())
+    .filter((k) => k && !k.startsWith('your_'));
+  return Array.from(new Set(keys));
+};
 
-  const { timeoutMs = 15000, totalTimeoutMs = 18000, maxModels = 5 } = options || {};
+// Multi-model Gemini caller with priority order, per-analyzer key support, and visual image analysis
+async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg', options = {}) {
+  const { timeoutMs = 15000, totalTimeoutMs = 18000, maxModels = 5, envKeyName = '' } = options || {};
+  const apiKeys = resolveAiApiKeys(envKeyName);
+  if (apiKeys.length === 0) return null;
+
   const deadline = Date.now() + totalTimeoutMs;
   const candidateModels = [
     'gemini-flash-lite-latest',
@@ -80,29 +96,35 @@ async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg', option
 
   parts.push({ text: prompt });
 
-  for (const model of candidateModels) {
-    const remainingMs = deadline - Date.now();
-    if (remainingMs < 800) break;
-    const effectiveTimeout = Math.min(timeoutMs, remainingMs);
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      const response = await axios.post(url, {
-        contents: [{ parts }],
-        generationConfig: {
-          responseMimeType: 'application/json'
-        }
-      }, {
-        headers: { 'Content-Type': 'application/json' },
-        timeout: effectiveTimeout
-      });
+  for (const apiKey of apiKeys) {
+    for (const model of candidateModels) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs < 800) return null;
+      const effectiveTimeout = Math.min(timeoutMs, remainingMs);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const response = await axios.post(url, {
+          contents: [{ parts }],
+          generationConfig: {
+            responseMimeType: 'application/json'
+          }
+        }, {
+          headers: { 'Content-Type': 'application/json' },
+          timeout: effectiveTimeout
+        });
 
-      const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        const parsed = JSON.parse(text);
-        return { data: parsed, modelUsed: model };
+        const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          const parsed = JSON.parse(text);
+          return { data: parsed, modelUsed: model };
+        }
+      } catch (err) {
+        const status = err.response?.status;
+        console.warn(`[Gemini AI] ${envKeyName || 'AI_API_KEY'} model ${model} failed (${status || err.message}), trying next...`);
+        if (status === 401 || status === 403 || status === 429) {
+          break;
+        }
       }
-    } catch (err) {
-      console.warn(`[Gemini AI] Model ${model} failed (${err.response?.status || err.message}), trying next model...`);
     }
   }
 
@@ -255,11 +277,11 @@ exports.recommendCrop = async (req, res) => {
   try {
     const { state, district, soilType, season, waterAvailability, landArea, previousCrop } = req.body;
 
-    const apiKey = process.env.AI_API_KEY;
+    const hasCropKey = resolveAiApiKeys('AI_API_KEY_CROP_RECOMMENDATION').length > 0;
 
     let aiRecommendations = null;
 
-    if (apiKey) {
+    if (hasCropKey) {
       const prompt = `You are a senior agricultural scientist, agronomist, and soil expert for Indian and global farming.
 A farmer has requested crop recommendations for their land with the following parameters:
 - State: ${state || 'Andhra Pradesh'}
@@ -287,7 +309,12 @@ Respond with JSON only matching this schema:
   ]
 }`;
 
-      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 6500, totalTimeoutMs: 8500, maxModels: 2 });
+      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', {
+        timeoutMs: 6500,
+        totalTimeoutMs: 8500,
+        maxModels: 2,
+        envKeyName: 'AI_API_KEY_CROP_RECOMMENDATION'
+      });
       if (aiResult && aiResult.data && Array.isArray(aiResult.data.recommendedCrops) && aiResult.data.recommendedCrops.length > 0) {
         aiRecommendations = {
           crops: aiResult.data.recommendedCrops,
@@ -367,10 +394,10 @@ exports.detectDisease = async (req, res) => {
       ? `District Microclimate (${district}): ${liveWeather.temp}°C, ${liveWeather.condition}, Humidity ${liveWeather.humidity}, Wind ${liveWeather.windSpeed}`
       : 'District Microclimate: Not provided';
 
-    const apiKey = process.env.AI_API_KEY;
+    const hasDiseaseKey = resolveAiApiKeys('AI_API_KEY_DISEASE_DETECTION').length > 0;
     let aiDiagnosis = null;
 
-    if (apiKey) {
+    if (hasDiseaseKey) {
       const hasImage = Boolean(imageBase64 && typeof imageBase64 === 'string');
 
       const prompt = `You are a senior agricultural plant pathologist, entomologist, and precision crop diagnostics specialist.
@@ -431,7 +458,12 @@ Respond in valid JSON only with this exact schema:
   ]
 }`;
 
-      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, { timeoutMs: 6500, totalTimeoutMs: 8500, maxModels: 2 });
+      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, {
+        timeoutMs: 6500,
+        totalTimeoutMs: 8500,
+        maxModels: 2,
+        envKeyName: 'AI_API_KEY_DISEASE_DETECTION'
+      });
       if (aiResult && aiResult.data) {
         if (aiResult.data.isLeafOrPlant === false || aiResult.data.diseaseName === 'NOT_A_PLANT_OR_LEAF') {
           return res.json({
@@ -878,10 +910,10 @@ exports.scanProduct = async (req, res) => {
       });
     }
 
-    const apiKey = process.env.AI_API_KEY;
+    const hasScannerKey = resolveAiApiKeys('AI_API_KEY_PRODUCT_SCANNER').length > 0;
     let scannedProduct = null;
 
-    if (apiKey) {
+    if (hasScannerKey) {
       const prompt = `You are an expert Indian agricultural scientist, fertilizer quality inspector, and crop-input advisor.
 A farmer scanned/uploaded an agricultural product (fertilizer bag, pesticide bottle, micronutrient pack, or seed packet) before or while buying it.
 
@@ -921,7 +953,12 @@ Respond with valid JSON ONLY matching this exact schema:
   "authenticityCheckTips": ["<Authenticity tip 1 in ${targetLanguageName}>", "<Tip 2>"]
 }`;
 
-      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, { timeoutMs: 6500, totalTimeoutMs: 8500, maxModels: 2 });
+      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, {
+        timeoutMs: 6500,
+        totalTimeoutMs: 8500,
+        maxModels: 2,
+        envKeyName: 'AI_API_KEY_PRODUCT_SCANNER'
+      });
       if (aiResult && aiResult.data) {
         if (aiResult.data.isAgroProduct === false) {
           return res.json({
@@ -1046,10 +1083,10 @@ exports.getPredictiveAnalytics = async (req, res) => {
     const condStr = String(liveWeather?.condition || 'Partly Cloudy');
     const rainActive = /rain|drizzle|thunder|storm|shower/i.test(condStr);
 
-    const apiKey = process.env.AI_API_KEY;
+    const hasPredictiveKey = resolveAiApiKeys('AI_API_KEY_PREDICTIVE_ANALYTICS').length > 0;
     let analytics = null;
 
-    if (apiKey) {
+    if (hasPredictiveKey) {
       const prompt = `You are an elite agricultural data scientist, plant epidemiologist, and Indian mandi price forecaster.
 Generate a Predictive Analytics & Early Warning forecast using ONLY the farmer's real inputs and real telemetry below.
 Target Output Language: **${targetLanguageName}** (code: ${langCode})
@@ -1102,7 +1139,12 @@ Respond with valid JSON ONLY matching this schema:
   }
 }`;
 
-      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 6500, totalTimeoutMs: 8500, maxModels: 2 });
+      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', {
+        timeoutMs: 6500,
+        totalTimeoutMs: 8500,
+        maxModels: 2,
+        envKeyName: 'AI_API_KEY_PREDICTIVE_ANALYTICS'
+      });
       if (aiResult && aiResult.data && Array.isArray(aiResult.data.diseaseOutbreakForecast)) {
         analytics = {
           ...aiResult.data,
@@ -1299,8 +1341,13 @@ Respond with valid JSON ONLY:
     let result = null;
     let modelUsed = 'AGRISMART_VOICE_FALLBACK';
 
-    if (process.env.AI_API_KEY) {
-      const aiResp = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 4800, totalTimeoutMs: 6500, maxModels: 2 });
+    if (resolveAiApiKeys('AI_API_KEY_VOICE_ASSISTANT').length > 0) {
+      const aiResp = await callGeminiAi(prompt, undefined, 'image/jpeg', {
+        timeoutMs: 4800,
+        totalTimeoutMs: 6500,
+        maxModels: 2,
+        envKeyName: 'AI_API_KEY_VOICE_ASSISTANT'
+      });
       if (aiResp?.data?.reply) {
         result = aiResp.data;
         modelUsed = aiResp.modelUsed || 'gemini';
