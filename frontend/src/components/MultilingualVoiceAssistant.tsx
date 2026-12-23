@@ -150,6 +150,36 @@ const MultilingualVoiceAssistant: React.FC = () => {
     Boolean(token) &&
     !HIDDEN_ROUTES.includes(location.pathname);
 
+const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  const getOrCreateAudio = (): HTMLAudioElement => {
+    if (!audioRef.current) {
+      audioRef.current = new Audio();
+    }
+    return audioRef.current;
+  };
+
+  // Must be called synchronously inside user tap/submit handlers so async auto-speak
+  // is never blocked by browser autoplay restrictions.
+  const unlockAudioForPlayback = () => {
+    try {
+      const audio = getOrCreateAudio();
+      audio.muted = true;
+      audio.src = SILENT_WAV_DATA_URI;
+      const p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          audio.pause();
+          audio.muted = false;
+        }).catch(() => {
+          audio.muted = false;
+        });
+      }
+    } catch {
+      // Ignore unlock failures
+    }
+  };
+
   const stopSpeaking = () => {
     if (ttsAbortRef.current) {
       ttsAbortRef.current.abort();
@@ -157,12 +187,13 @@ const MultilingualVoiceAssistant: React.FC = () => {
     }
     if (audioRef.current) {
       try {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
       } catch {
         // Ignore audio stop errors.
       }
-      audioRef.current = null;
     }
     if (audioUrlRef.current) {
       URL.revokeObjectURL(audioUrlRef.current);
@@ -213,12 +244,13 @@ const MultilingualVoiceAssistant: React.FC = () => {
     if (!clean) return;
 
     stopSpeaking();
+    unlockAudioForPlayback();
     setSpeakingId(msgId);
 
     // Use real multilingual audio stream from backend for Indian languages so Telugu, Hindi, Tamil, etc.
     // always speak clearly even when local OS voices are missing on desktop/mobile browsers.
     const useServerAudio = langCode !== 'or' && langCode !== 'as';
-    if (useServerAudio && token) {
+    if (useServerAudio) {
       const controller = new AbortController();
       ttsAbortRef.current = controller;
       try {
@@ -236,8 +268,9 @@ const MultilingualVoiceAssistant: React.FC = () => {
           if (controller.signal.aborted) return;
           const objectUrl = URL.createObjectURL(blob);
           audioUrlRef.current = objectUrl;
-          const audio = new Audio(objectUrl);
-          audioRef.current = audio;
+          const audio = getOrCreateAudio();
+          audio.muted = false;
+          audio.src = objectUrl;
           audio.onended = () => {
             setSpeakingId((prev) => (prev === msgId ? null : prev));
             if (audioUrlRef.current === objectUrl) {
@@ -247,6 +280,7 @@ const MultilingualVoiceAssistant: React.FC = () => {
           };
           audio.onerror = () => {
             setSpeakingId((prev) => (prev === msgId ? null : prev));
+            speakWithBrowserVoice(msgId, clean, langCode);
           };
           await audio.play();
           return;
@@ -315,6 +349,7 @@ const MultilingualVoiceAssistant: React.FC = () => {
     if (!query || !token || loading) return;
 
     stopSpeaking();
+    unlockAudioForPlayback();
     setInputText('');
 
     const userMsg: AssistantMessage = {

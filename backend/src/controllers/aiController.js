@@ -1465,12 +1465,13 @@ const splitTtsChunks = (text, maxLen = 175) => {
 const TTS_SUPPORTED_CODES = new Set(['en', 'te', 'hi', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'ur']);
 
 // @desc    Multilingual Text-to-Speech audio stream for Voice Assistant
-// @route   POST /api/ai/tts
-// @access  Private (Authenticated users)
+// @route   GET / POST /api/ai/tts
+// @access  Public (Rate/length-bounded speech utility; no user/DB access)
 exports.synthesizeSpeech = async (req, res) => {
   try {
-    const { text = '', language = 'en' } = req.body || {};
-    const langCode = String(language || 'en').trim().toLowerCase();
+    const rawText = req.body?.text ?? req.query?.text ?? '';
+    const rawLang = req.body?.language ?? req.query?.language ?? req.query?.lang ?? 'en';
+    const langCode = String(rawLang || 'en').trim().toLowerCase();
     if (!TTS_SUPPORTED_CODES.has(langCode)) {
       return res.status(422).json({
         success: false,
@@ -1479,21 +1480,32 @@ exports.synthesizeSpeech = async (req, res) => {
       });
     }
 
-    const chunks = splitTtsChunks(text);
+    const chunks = splitTtsChunks(String(rawText || '').slice(0, 800));
     if (chunks.length === 0) {
       return res.status(400).json({ success: false, message: 'Text is required for speech synthesis.' });
     }
 
     const audioBuffers = [];
     for (const chunk of chunks) {
-      const ttsResp = await axios.get('https://translate.google.com/translate_tts', {
-        params: { ie: 'UTF-8', client: 'tw-ob', tl: langCode, q: chunk },
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        responseType: 'arraybuffer',
-        timeout: 5000
-      });
-      if (ttsResp.data) {
-        audioBuffers.push(Buffer.from(ttsResp.data));
+      let chunkData = null;
+      for (const clientName of ['tw-ob', 'gtx']) {
+        try {
+          const ttsResp = await axios.get('https://translate.google.com/translate_tts', {
+            params: { ie: 'UTF-8', client: clientName, tl: langCode, q: chunk },
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            responseType: 'arraybuffer',
+            timeout: 5000
+          });
+          if (ttsResp.data && ttsResp.data.byteLength > 0) {
+            chunkData = Buffer.from(ttsResp.data);
+            break;
+          }
+        } catch {
+          // Try next TTS client
+        }
+      }
+      if (chunkData) {
+        audioBuffers.push(chunkData);
       }
     }
 

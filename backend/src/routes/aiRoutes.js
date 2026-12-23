@@ -4,12 +4,14 @@ const { recommendCrop, detectDisease, scanProduct, getPredictiveAnalytics, askVo
 const { protect } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 
+router.get('/tts', synthesizeSpeech);
+router.post('/tts', synthesizeSpeech);
+
 router.use(protect);
 router.post('/crop-recommendation', recommendCrop);
 router.post('/disease-detection', upload.single('image'), detectDisease);
 router.post('/scan-product', upload.single('image'), scanProduct);
 router.post('/predictive-analytics', getPredictiveAnalytics);
 router.post('/voice-assistant', askVoiceAssistant);
-router.post('/tts', synthesizeSpeech);
 
 module.exports = router;
