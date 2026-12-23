@@ -11,6 +11,7 @@ import GuestBanner from './components/GuestBanner';
 import Footer from './components/Footer';
 import RouteLanguageSync from './components/RouteLanguageSync';
 import MultilingualVoiceAssistant from './components/MultilingualVoiceAssistant';
+import RoleSidebar from './components/RoleSidebar';
 
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -110,7 +111,9 @@ const AppContent: React.FC = () => {
       <Navbar />
       <GuestBanner />
       
-      <main className="flex-grow pb-6">
+      <div className="flex flex-1 min-w-0">
+        <RoleSidebar />
+        <main className="flex-1 min-w-0 pb-6">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/roles" element={<Home initialStep="roles" />} />
@@ -148,7 +151,8 @@ const AppContent: React.FC = () => {
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </main>
+        </main>
+      </div>
 
       <Footer />
       <MultilingualVoiceAssistant />
