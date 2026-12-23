@@ -4,7 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useLanguage, applyGoogleTranslation } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
-import { getAuthHeaders } from '../utils/authFetch';
+import { getAuthHeaders, fetchAuthWithRetry } from '../utils/authFetch';
+import { compressImageFileToDataUrl } from '../utils/imageCompression';
 import { getAllStates, getDistrictsForState } from '../utils/indiaTerritories';
 import { getPredictiveDiseaseStrings } from '../utils/predictiveDiseaseTranslations';
 import { useSpeechInput, SpeechInputErrorCode, SpeechMergeMode } from '../utils/useSpeechInput';
@@ -299,20 +300,26 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
     return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      setMimeType(file.type || 'image/jpeg');
       setImagePreview(URL.createObjectURL(file));
       setNotLeafInfo(null);
       setDiagnosis(null);
       setErrorMsg(null);
 
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImageBase64(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImageFileToDataUrl(file, 1024, 0.78);
+        setMimeType('image/jpeg');
+        setImageBase64(compressed);
+      } catch {
+        setMimeType(file.type || 'image/jpeg');
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          setImageBase64(reader.result as string);
+        };
+        reader.readAsDataURL(file);
+      }
     }
   };
 
@@ -340,7 +347,7 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
     setNotLeafInfo(null);
 
     try {
-      const res = await fetch('/api/ai/disease-detection', {
+      const { res, data } = await fetchAuthWithRetry('/api/ai/disease-detection', {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -355,9 +362,13 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
         })
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Diagnosis failed. Please check inputs.');
+      if (!res.ok || !data?.success) {
+        throw new Error(
+          data?.message ||
+            (!data
+              ? 'Disease detection service is waking up or temporarily busy. Please try again in a few seconds.'
+              : 'Diagnosis failed. Please check inputs.')
+        );
       }
 
       if (data.isLeafOrPlant === false) {
@@ -390,7 +401,7 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
     setPredError(null);
 
     try {
-      const res = await fetch('/api/ai/predictive-analytics', {
+      const { res, data } = await fetchAuthWithRetry('/api/ai/predictive-analytics', {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -404,9 +415,13 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
         })
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Unable to generate predictive analytics.');
+      if (!res.ok || !data?.success) {
+        throw new Error(
+          data?.message ||
+            (!data
+              ? 'Predictive analytics service is waking up or temporarily busy. Please try again in a few seconds.'
+              : 'Unable to generate predictive analytics.')
+        );
       }
       setPredData(data);
     } catch (err: any) {

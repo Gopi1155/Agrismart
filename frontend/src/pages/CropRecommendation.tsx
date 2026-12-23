@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
-import { getAuthHeaders } from '../utils/authFetch';
+import { getAuthHeaders, fetchAuthWithRetry } from '../utils/authFetch';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import SpeechMicButton from '../components/SpeechMicButton';
 import { Sparkles, Droplets, Calendar, AlertTriangle } from 'lucide-react';
@@ -43,7 +43,7 @@ const CropRecommendation: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/ai/crop-recommendation', {
+      const { res, data } = await fetchAuthWithRetry('/api/ai/crop-recommendation', {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -57,9 +57,13 @@ const CropRecommendation: React.FC = () => {
         })
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Unable to generate crop recommendations.');
+      if (!res.ok || !data?.success) {
+        throw new Error(
+          data?.message ||
+            (!data
+              ? 'Crop recommendation service is waking up or temporarily busy. Please try again in a few seconds.'
+              : 'Unable to generate crop recommendations.')
+        );
       }
       setRecommendations(data.recommendations);
       setDisclaimer(data.disclaimer);

@@ -281,7 +281,7 @@ Respond with JSON only matching this schema:
   ]
 }`;
 
-      const aiResult = await callGeminiAi(prompt);
+      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 9000, maxModels: 2 });
       if (aiResult && aiResult.data && Array.isArray(aiResult.data.recommendedCrops) && aiResult.data.recommendedCrops.length > 0) {
         aiRecommendations = {
           crops: aiResult.data.recommendedCrops,
@@ -425,7 +425,7 @@ Respond in valid JSON only with this exact schema:
   ]
 }`;
 
-      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType);
+      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, { timeoutMs: 9000, maxModels: 2 });
       if (aiResult && aiResult.data) {
         if (aiResult.data.isLeafOrPlant === false || aiResult.data.diseaseName === 'NOT_A_PLANT_OR_LEAF') {
           return res.json({
@@ -915,7 +915,7 @@ Respond with valid JSON ONLY matching this exact schema:
   "authenticityCheckTips": ["<Authenticity tip 1 in ${targetLanguageName}>", "<Tip 2>"]
 }`;
 
-      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType);
+      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, { timeoutMs: 9000, maxModels: 2 });
       if (aiResult && aiResult.data) {
         if (aiResult.data.isAgroProduct === false) {
           return res.json({
@@ -1096,7 +1096,7 @@ Respond with valid JSON ONLY matching this schema:
   }
 }`;
 
-      const aiResult = await callGeminiAi(prompt);
+      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 9000, maxModels: 2 });
       if (aiResult && aiResult.data && Array.isArray(aiResult.data.diseaseOutbreakForecast)) {
         analytics = {
           ...aiResult.data,

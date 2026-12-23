@@ -4,7 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useLanguage, applyGoogleTranslation } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
-import { getAuthHeaders } from '../utils/authFetch';
+import { getAuthHeaders, fetchAuthWithRetry } from '../utils/authFetch';
+import { compressImageFileToDataUrl } from '../utils/imageCompression';
 import { getScannerStrings } from '../utils/scannerTranslations';
 import { Product } from '../types';
 import BackButton from '../components/BackButton';
@@ -235,22 +236,27 @@ const ProductScanner: React.FC = () => {
     await runProductScan({ overrideImage: dataUrl });
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const type = file.type || 'image/jpeg';
-    setMimeType(type);
     setImagePreview(URL.createObjectURL(file));
     setNotAgroInfo(null);
     setScannedProduct(null);
     setErrorMsg(null);
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = reader.result as string;
-      setImageBase64(result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFileToDataUrl(file, 1024, 0.78);
+      setMimeType('image/jpeg');
+      setImageBase64(compressed);
+    } catch {
+      const type = file.type || 'image/jpeg';
+      setMimeType(type);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImageBase64(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const clearInputs = () => {
@@ -289,7 +295,7 @@ const ProductScanner: React.FC = () => {
     setNotAgroInfo(null);
 
     try {
-      const res = await fetch('/api/ai/scan-product', {
+      const { res, data } = await fetchAuthWithRetry('/api/ai/scan-product', {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -301,9 +307,13 @@ const ProductScanner: React.FC = () => {
         })
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Unable to scan product right now.');
+      if (!res.ok || !data?.success) {
+        throw new Error(
+          data?.message ||
+            (!data
+              ? 'Product Scanner service is waking up or temporarily busy. Please try again in a few seconds.'
+              : 'Unable to scan product right now.')
+        );
       }
 
       if (data.isAgroProduct === false) {
