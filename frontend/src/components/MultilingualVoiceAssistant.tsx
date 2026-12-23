@@ -552,7 +552,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
                         onClick={() =>
                           speakingId === m.id
                             ? stopSpeaking()
-                            : speakText(m.id, m.spokenText || m.text, m.language || language)
+                            : speakText(m.id, language !== m.language ? m.text : (m.spokenText || m.text), language)
                         }
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 cursor-pointer"
                       >

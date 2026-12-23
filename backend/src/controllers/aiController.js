@@ -1388,14 +1388,7 @@ Respond with valid JSON ONLY:
     let quickReplies = Array.isArray(result.quickReplies) ? result.quickReplies.slice(0, 3) : [];
 
     // Ensure non-English requests ALWAYS reply in the selected Indian script even on fallback or English LLM drift
-    const needsTranslation = (() => {
-      if (langCode === 'en' || !reply) return false;
-      const latinCount = (reply.match(/[A-Za-z]/g) || []).length;
-      const nonAsciiCount = (reply.match(/[^\x00-\x7F]/g) || []).length;
-      return nonAsciiCount === 0 || latinCount > nonAsciiCount * 1.4;
-    })();
-
-    if (needsTranslation) {
+    if (needsNativeScriptTranslation(reply, langCode)) {
       const [trReply, ...trQuick] = await Promise.all([
         translateTextViaGoogle(reply, langCode),
         ...quickReplies.map((q) => translateTextViaGoogle(String(q || ''), langCode))
@@ -1419,6 +1412,14 @@ Respond with valid JSON ONLY:
     console.error('Voice assistant error:', error);
     return res.status(500).json({ success: false, message: error.message });
   }
+};
+
+const needsNativeScriptTranslation = (text, langCode) => {
+  const clean = String(text || '').trim();
+  if (!clean || !langCode || langCode === 'en') return false;
+  const latinCount = (clean.match(/[A-Za-z]/g) || []).length;
+  const nonAsciiCount = (clean.match(/[^\x00-\x7F]/g) || []).length;
+  return nonAsciiCount === 0 || latinCount > nonAsciiCount * 1.4;
 };
 
 const translateTextViaGoogle = async (text, targetLang) => {
@@ -1480,7 +1481,12 @@ exports.synthesizeSpeech = async (req, res) => {
       });
     }
 
-    const chunks = splitTtsChunks(String(rawText || '').slice(0, 800));
+    let speechInput = String(rawText || '').slice(0, 800);
+    if (needsNativeScriptTranslation(speechInput, langCode)) {
+      speechInput = await translateTextViaGoogle(speechInput, langCode);
+    }
+
+    const chunks = splitTtsChunks(speechInput);
     if (chunks.length === 0) {
       return res.status(400).json({ success: false, message: 'Text is required for speech synthesis.' });
     }
