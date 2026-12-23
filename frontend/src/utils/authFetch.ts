@@ -25,21 +25,33 @@ export async function safeReadJson<T = any>(res: Response): Promise<T | null> {
   }
 }
 
+const RENDER_BACKEND_ORIGIN = 'https://agrismart-0w25.onrender.com';
+
+const getDirectRenderUrl = (url: string): string | null => {
+  if (typeof window === 'undefined' || !url.startsWith('/api/')) return null;
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1') return null;
+  return `${RENDER_BACKEND_ORIGIN}${url}`;
+};
+
 /**
- * Performs fetch and retries once after a short delay if the backend/proxy returns
- * a transient wake-up status (502/503/504) or an empty body.
+ * Performs fetch and retries after a short delay if the backend/proxy returns
+ * a transient wake-up status (502/503/504) or non-JSON gateway timeout page.
+ * On hosted deployments, retries fall back directly to Render to bypass Vercel's proxy timeout.
  */
 export async function fetchAuthWithRetry(
   url: string,
   init: RequestInit,
   maxRetries = 2
 ): Promise<{ res: Response; data: any }> {
+  const directRenderUrl = getDirectRenderUrl(url);
   let attempt = 0;
   let lastError: unknown = null;
 
   while (attempt <= maxRetries) {
+    const targetUrl = attempt > 0 && directRenderUrl ? directRenderUrl : url;
     try {
-      const res = await fetch(url, init);
+      const res = await fetch(targetUrl, init);
       const data = await safeReadJson(res);
       const isTransientGateway =
         res.status === 502 || res.status === 503 || res.status === 504 || (!data && res.status >= 500);
@@ -54,7 +66,7 @@ export async function fetchAuthWithRetry(
       }
     }
 
-    const delayMs = 2000 + attempt * 1500;
+    const delayMs = attempt === 0 && directRenderUrl ? 600 : 2500 + attempt * 1500;
     await new Promise((resolve) => setTimeout(resolve, delayMs));
     attempt += 1;
   }
