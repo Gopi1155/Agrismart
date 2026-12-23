@@ -39,17 +39,18 @@ const AI_LANGUAGE_NAMES = {
 };
 
 // Multi-model Gemini caller with priority order and visual image analysis support
-async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg') {
+async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg', options = {}) {
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) return null;
 
+  const { timeoutMs = 15000, maxModels = 5 } = options || {};
   const candidateModels = [
     'gemini-flash-lite-latest',
     'gemini-2.5-flash-lite',
     'gemini-flash-latest',
     'gemini-2.5-flash',
     'gemini-2.5-pro'
-  ];
+  ].slice(0, maxModels);
 
   const parts = [];
 
@@ -86,7 +87,7 @@ async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg') {
         }
       }, {
         headers: { 'Content-Type': 'application/json' },
-        timeout: 15000
+        timeout: timeoutMs
       });
 
       const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -1234,13 +1235,20 @@ exports.askVoiceAssistant = async (req, res) => {
     const lowerQ = cleanQuery.toLowerCase();
     const matchedCrop = cropHints.find((c) => lowerQ.includes(c)) || '';
 
+    const withFastTimeout = (promise, ms = 3500) =>
+      Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
+
     const [weatherRes, mandiRes] = await Promise.all([
-      invokeInternalController(weatherController.getWeather, {
-        query: { district: cleanDistrict, state: cleanState }
-      }),
-      invokeInternalController(mandiController.getMandiPrices, {
-        query: { state: cleanState, district: cleanDistrict, ...(matchedCrop ? { crop: matchedCrop } : {}) }
-      })
+      withFastTimeout(
+        invokeInternalController(weatherController.getWeather, {
+          query: { district: cleanDistrict, state: cleanState }
+        })
+      ),
+      withFastTimeout(
+        invokeInternalController(mandiController.getMandiPrices, {
+          query: { state: cleanState, district: cleanDistrict, ...(matchedCrop ? { crop: matchedCrop } : {}) }
+        })
+      )
     ]);
 
     const liveWeather = weatherRes?.data?.weather || null;
@@ -1286,7 +1294,7 @@ Respond with valid JSON ONLY:
     let modelUsed = 'AGRISMART_VOICE_FALLBACK';
 
     if (process.env.AI_API_KEY) {
-      const aiResp = await callGeminiAi(prompt);
+      const aiResp = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 8500, maxModels: 2 });
       if (aiResp?.data?.reply) {
         result = aiResp.data;
         modelUsed = aiResp.modelUsed || 'gemini';

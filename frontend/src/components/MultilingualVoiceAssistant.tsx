@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, SUPPORTED_LANGUAGES, LanguageCode } from '../context/LanguageContext';
+import { fetchAuthWithRetry, getAuthHeaders } from '../utils/authFetch';
 import SpeechMicButton from './SpeechMicButton';
 
 interface AssistantMessage {
@@ -242,12 +243,9 @@ const MultilingualVoiceAssistant: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/ai/voice-assistant', {
+      const { res, data } = await fetchAuthWithRetry('/api/ai/voice-assistant', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           query,
           language,
@@ -257,9 +255,36 @@ const MultilingualVoiceAssistant: React.FC = () => {
           history: nextHistory.slice(-4).map((m) => ({ sender: m.sender, text: m.text }))
         })
       });
-      const data = await res.json();
-      const replyText =
-        data?.reply || 'Unable to process your question right now. Please try again.';
+
+      if (res.status === 401) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `auth_${Date.now()}`,
+            sender: 'assistant',
+            text: 'Your session expired. Please log out and log in again to use AI Voice Assistant.',
+            language,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          }
+        ]);
+        return;
+      }
+
+      if (!res.ok || !data?.reply) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `srv_${Date.now()}`,
+            sender: 'assistant',
+            text: data?.message || 'Server is waking up or temporarily busy. Please tap again in a few seconds.',
+            language,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          }
+        ]);
+        return;
+      }
+
+      const replyText = data.reply;
       const spoken = data?.spokenText || replyText;
       const aiMsgId = `a_${Date.now()}`;
       const aiMsg: AssistantMessage = {
