@@ -1,0 +1,678 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  TrendingUp,
+  Mountain,
+  Receipt,
+  Tractor,
+  PiggyBank,
+  Percent,
+  SlidersHorizontal,
+  CheckCircle2,
+  Plus,
+  RotateCcw,
+  Lock
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { useLoginPrompt } from '../context/LoginPromptContext';
+import { getFarmProfitStrings } from '../utils/farmProfitTranslations';
+
+interface CropBudgetPlan {
+  id: string;
+  cropName: string;
+  acres: number;
+  seedCost: number;
+  fertilizerCost: number;
+  labourCost: number;
+  equipmentCost: number;
+  waterElectricityCost: number;
+  expectedRevenue: number;
+}
+
+type YieldScenario = 'projected' | 'conservative' | 'high';
+
+const DEFAULT_PLANS = (baseAcres: number): CropBudgetPlan[] => {
+  const ac = Math.max(1, Number(baseAcres) || 2);
+  return [
+    {
+      id: 'paddy',
+      cropName: 'Paddy / Rice',
+      acres: ac,
+      seedCost: Math.round(2800 * ac),
+      fertilizerCost: Math.round(5200 * ac),
+      labourCost: Math.round(7500 * ac),
+      equipmentCost: Math.round(4500 * ac),
+      waterElectricityCost: Math.round(2200 * ac),
+      expectedRevenue: Math.round(48000 * ac)
+    },
+    {
+      id: 'cotton',
+      cropName: 'Cotton',
+      acres: Math.max(1, Math.round(ac * 0.5)),
+      seedCost: Math.round(3200 * Math.max(1, Math.round(ac * 0.5))),
+      fertilizerCost: Math.round(5800 * Math.max(1, Math.round(ac * 0.5))),
+      labourCost: Math.round(8500 * Math.max(1, Math.round(ac * 0.5))),
+      equipmentCost: Math.round(4000 * Math.max(1, Math.round(ac * 0.5))),
+      waterElectricityCost: Math.round(1800 * Math.max(1, Math.round(ac * 0.5))),
+      expectedRevenue: Math.round(52000 * Math.max(1, Math.round(ac * 0.5)))
+    }
+  ];
+};
+
+const COST_COLORS = [
+  { key: 'seedCost', color: '#E11D48', labelKey: 'seedCost' },
+  { key: 'fertilizerCost', color: '#F59E0B', labelKey: 'fertilizerCost' },
+  { key: 'labourCost', color: '#8B5CF6', labelKey: 'labourCost' },
+  { key: 'equipmentCost', color: '#0D9488', labelKey: 'equipmentCost' },
+  { key: 'waterElectricityCost', color: '#3B82F6', labelKey: 'waterElectricityCost' }
+] as const;
+
+const FarmerExpenseProfitDashboard: React.FC = () => {
+  const { user, isAuthenticated } = useAuth();
+  const { language } = useLanguage();
+  const { requireLogin } = useLoginPrompt();
+  const s = getFarmProfitStrings(language);
+
+  const storageKey = `agrismart_farm_budget_${user?.id || 'farmer'}`;
+
+  const [plans, setPlans] = useState<CropBudgetPlan[]>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed?.plans) && parsed.plans.length > 0) return parsed.plans;
+      }
+    } catch {
+      // Fallback to default crop plans.
+    }
+    return DEFAULT_PLANS(Number(user?.landArea) || 2);
+  });
+
+  const [yieldScenario, setYieldScenario] = useState<YieldScenario>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.yieldScenario) return parsed.yieldScenario;
+      }
+    } catch {
+      // Ignore parse error.
+    }
+    return 'projected';
+  });
+
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('paddy');
+  const [newCropName, setNewCropName] = useState('');
+  const [showAddCrop, setShowAddCrop] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    if (!plans.some((p) => p.id === selectedPlanId) && selectedPlanId !== 'ALL') {
+      setSelectedPlanId(plans[0]?.id || 'ALL');
+    }
+  }, [plans, selectedPlanId]);
+
+  const activeEditPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
+
+  const scenarioMultiplier =
+    yieldScenario === 'conservative' ? 0.85 : yieldScenario === 'high' ? 1.15 : 1;
+
+  const summary = useMemo(() => {
+    const scopePlans = selectedPlanId === 'ALL' ? plans : plans.filter((p) => p.id === selectedPlanId);
+    const targetPlans = scopePlans.length > 0 ? scopePlans : plans;
+
+    const totals = targetPlans.reduce(
+      (acc, p) => {
+        acc.acres += Number(p.acres) || 0;
+        acc.seedCost += Number(p.seedCost) || 0;
+        acc.fertilizerCost += Number(p.fertilizerCost) || 0;
+        acc.labourCost += Number(p.labourCost) || 0;
+        acc.equipmentCost += Number(p.equipmentCost) || 0;
+        acc.waterElectricityCost += Number(p.waterElectricityCost) || 0;
+        acc.expectedRevenue += (Number(p.expectedRevenue) || 0) * scenarioMultiplier;
+        return acc;
+      },
+      {
+        acres: 0,
+        seedCost: 0,
+        fertilizerCost: 0,
+        labourCost: 0,
+        equipmentCost: 0,
+        waterElectricityCost: 0,
+        expectedRevenue: 0
+      }
+    );
+
+    const totalExpenses =
+      totals.seedCost +
+      totals.fertilizerCost +
+      totals.labourCost +
+      totals.equipmentCost +
+      totals.waterElectricityCost;
+
+    const equipAndUtilities = totals.equipmentCost + totals.waterElectricityCost;
+    const netProfit = Math.round(totals.expectedRevenue - totalExpenses);
+    const profitMargin =
+      totals.expectedRevenue > 0
+        ? ((netProfit / totals.expectedRevenue) * 100).toFixed(1)
+        : '0.0';
+
+    return {
+      ...totals,
+      expectedRevenue: Math.round(totals.expectedRevenue),
+      totalExpenses: Math.round(totalExpenses),
+      equipAndUtilities: Math.round(equipAndUtilities),
+      netProfit,
+      profitMargin
+    };
+  }, [plans, selectedPlanId, scenarioMultiplier]);
+
+  const updatePlanField = (field: keyof CropBudgetPlan, rawVal: string) => {
+    if (!requireLogin('calculate farm expenses & profit', 'FARMER')) return;
+    const num = Math.max(0, Number(rawVal) || 0);
+    setPlans((prev) =>
+      prev.map((p) => (p.id === activeEditPlan.id ? { ...p, [field]: num } : p))
+    );
+  };
+
+  const handleSaveAndRun = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!requireLogin('save farm financial analytics', 'FARMER')) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ plans, yieldScenario }));
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 3000);
+    } catch {
+      // Ignore storage quota issues.
+    }
+  };
+
+  const handleAddCropPlan = () => {
+    if (!requireLogin('add crop budget plan', 'FARMER')) return;
+    const name = newCropName.trim();
+    if (!name) return;
+    const id = `crop_${Date.now()}`;
+    const nextPlan: CropBudgetPlan = {
+      id,
+      cropName: name,
+      acres: 1,
+      seedCost: 2500,
+      fertilizerCost: 4500,
+      labourCost: 6500,
+      equipmentCost: 3500,
+      waterElectricityCost: 1800,
+      expectedRevenue: 42000
+    };
+    setPlans((prev) => [...prev, nextPlan]);
+    setSelectedPlanId(id);
+    setNewCropName('');
+    setShowAddCrop(false);
+  };
+
+  const handleReset = () => {
+    const fresh = DEFAULT_PLANS(Number(user?.landArea) || 2);
+    setPlans(fresh);
+    setSelectedPlanId(fresh[0].id);
+    setYieldScenario('projected');
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // Ignore error.
+    }
+  };
+
+  const formatINR = (val: number) => {
+    const abs = Math.abs(Math.round(val));
+    const formatted = abs.toLocaleString('en-IN');
+    return val < 0 ? `-₹${formatted}` : `₹${formatted}`;
+  };
+
+  // SVG Donut chart arc segments
+  const donutSegments = useMemo(() => {
+    const total = summary.totalExpenses || 1;
+    const radius = 52;
+    const circumference = 2 * Math.PI * radius;
+    let offset = 0;
+    return COST_COLORS.map((c) => {
+      const val = summary[c.key];
+      const pct = summary.totalExpenses > 0 ? (val / total) * 100 : 0;
+      const dash = (pct / 100) * circumference;
+      const seg = {
+        ...c,
+        value: val,
+        pct,
+        dashArray: `${dash} ${circumference - dash}`,
+        dashOffset: -offset
+      };
+      offset += dash;
+      return seg;
+    });
+  }, [summary]);
+
+  const maxBarScale = Math.max(
+    1,
+    ...plans.map((p) =>
+      Math.max(
+        (Number(p.expectedRevenue) || 0) * scenarioMultiplier,
+        (Number(p.seedCost) || 0) +
+          (Number(p.fertilizerCost) || 0) +
+          (Number(p.labourCost) || 0) +
+          (Number(p.equipmentCost) || 0) +
+          (Number(p.waterElectricityCost) || 0),
+        Math.abs(
+          (Number(p.expectedRevenue) || 0) * scenarioMultiplier -
+            ((Number(p.seedCost) || 0) +
+              (Number(p.fertilizerCost) || 0) +
+              (Number(p.labourCost) || 0) +
+              (Number(p.equipmentCost) || 0) +
+              (Number(p.waterElectricityCost) || 0))
+        )
+      )
+    )
+  );
+
+  if (!isAuthenticated) {
+    return (
+      <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#16A34A] flex items-center justify-center shrink-0">
+            <Lock className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-base font-black text-[#101828]">{s.title}</h3>
+            <p className="text-xs text-[#64748B]">{s.subtitle}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => requireLogin('use Farm Profit & Expense Analytics', 'FARMER')}
+          className="btn-primary !py-2.5 !px-5 text-xs shrink-0 cursor-pointer"
+        >
+          Login to Calculate
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <section className="space-y-4">
+      {/* Filter & Cost Input Card */}
+      <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center flex-wrap gap-2">
+              <h2 className="text-lg sm:text-xl font-black text-[#101828]">{s.title}</h2>
+              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                {yieldScenario === 'projected'
+                  ? s.yieldProjected
+                  : yieldScenario === 'conservative'
+                    ? s.yieldConservative
+                    : s.yieldHigh}
+              </span>
+              <span
+                className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
+                  summary.netProfit >= 0
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                }`}
+              >
+                {summary.netProfit >= 0 ? s.profitBadge : s.lossBadge}
+              </span>
+            </div>
+            <p className="text-xs text-[#64748B] mt-1">{s.subtitle}</p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowAddCrop(!showAddCrop)}
+              className="text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer inline-flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{s.addCropPlan}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer inline-flex items-center gap-1"
+              title={s.resetDefaults}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{s.resetDefaults}</span>
+            </button>
+          </div>
+        </div>
+
+        {showAddCrop && (
+          <div className="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 p-3 rounded-2xl">
+            <input
+              type="text"
+              value={newCropName}
+              onChange={(e) => setNewCropName(e.target.value)}
+              placeholder={s.customCropPlaceholder}
+              className="flex-1 min-w-[180px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+            />
+            <button
+              type="button"
+              onClick={handleAddCropPlan}
+              className="bg-[#0D9488] hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
+            >
+              {s.addCropPlan}
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={handleSaveAndRun} className="space-y-4">
+          {/* Row 1: Filters & Crop Selector */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-[#64748B] mb-1">{s.yieldLabel}</label>
+              <select
+                value={yieldScenario}
+                onChange={(e) => setYieldScenario(e.target.value as YieldScenario)}
+                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2.5 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              >
+                <option value="projected">{s.yieldProjected}</option>
+                <option value="conservative">{s.yieldConservative}</option>
+                <option value="high">{s.yieldHigh}</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#64748B] mb-1">{s.cropPlanLabel}</label>
+              <select
+                value={selectedPlanId}
+                onChange={(e) => setSelectedPlanId(e.target.value)}
+                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2.5 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              >
+                <option value="ALL">{s.allCropPlans}</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.cropName} ({p.acres} ac)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#64748B] mb-1">
+                {s.acresLabel} ({activeEditPlan.cropName})
+              </label>
+              <input
+                type="number"
+                min="0.5"
+                step="0.5"
+                value={activeEditPlan.acres}
+                onChange={(e) => updatePlanField('acres', e.target.value)}
+                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2.5 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              />
+            </div>
+          </div>
+
+          {/* Row 2: Exact 6 Cost & Revenue Inputs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-[#F8FAFC] border border-[#E2E8F0] p-4 rounded-2xl">
+            <div>
+              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.seedCost}</label>
+              <input
+                type="number"
+                min="0"
+                value={activeEditPlan.seedCost}
+                onChange={(e) => updatePlanField('seedCost', e.target.value)}
+                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.fertilizerCost}</label>
+              <input
+                type="number"
+                min="0"
+                value={activeEditPlan.fertilizerCost}
+                onChange={(e) => updatePlanField('fertilizerCost', e.target.value)}
+                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.labourCost}</label>
+              <input
+                type="number"
+                min="0"
+                value={activeEditPlan.labourCost}
+                onChange={(e) => updatePlanField('labourCost', e.target.value)}
+                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.equipmentCost}</label>
+              <input
+                type="number"
+                min="0"
+                value={activeEditPlan.equipmentCost}
+                onChange={(e) => updatePlanField('equipmentCost', e.target.value)}
+                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#334155] mb-1">{s.waterElectricityCost}</label>
+              <input
+                type="number"
+                min="0"
+                value={activeEditPlan.waterElectricityCost}
+                onChange={(e) => updatePlanField('waterElectricityCost', e.target.value)}
+                className="w-full bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-bold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#0F766E] mb-1">{s.expectedRevenue}</label>
+              <input
+                type="number"
+                min="0"
+                value={activeEditPlan.expectedRevenue}
+                onChange={(e) => updatePlanField('expectedRevenue', e.target.value)}
+                className="w-full bg-white border-2 border-emerald-400 rounded-xl px-3 py-2 text-xs font-black text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              className="bg-[#0F766E] hover:bg-[#0D9488] text-white font-black text-xs px-5 py-2.5 rounded-xl shadow transition inline-flex items-center gap-2 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{s.saveAndRun}</span>
+            </button>
+            {savedNotice && (
+              <span className="text-xs font-bold text-emerald-700 inline-flex items-center gap-1">
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{s.savedBadge}</span>
+              </span>
+            )}
+          </div>
+        </form>
+      </div>
+
+      {/* 6 KPI Metric Cards (Top colored border accent + icon badge, matching reference UI) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] border-t-4 border-t-[#0F766E] p-4 shadow-sm flex flex-col items-center text-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-[#0F766E] text-white flex items-center justify-center shadow-sm">
+            <Mountain className="w-4 h-4" />
+          </div>
+          <div className="text-xl font-black text-[#101828]">{summary.acres}</div>
+          <div className="text-[10px] font-bold text-[#64748B] tracking-wider uppercase">{s.kpiAcres}</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] border-t-4 border-t-[#10B981] p-4 shadow-sm flex flex-col items-center text-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-[#10B981] text-white flex items-center justify-center shadow-sm">
+            <TrendingUp className="w-4 h-4" />
+          </div>
+          <div className="text-xl font-black text-[#047857]">{formatINR(summary.expectedRevenue)}</div>
+          <div className="text-[10px] font-bold text-[#64748B] tracking-wider uppercase">{s.kpiRevenue}</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] border-t-4 border-t-[#E11D48] p-4 shadow-sm flex flex-col items-center text-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-[#E11D48] text-white flex items-center justify-center shadow-sm">
+            <Receipt className="w-4 h-4" />
+          </div>
+          <div className="text-xl font-black text-[#BE123C]">{formatINR(summary.totalExpenses)}</div>
+          <div className="text-[10px] font-bold text-[#64748B] tracking-wider uppercase">{s.kpiExpenses}</div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] border-t-4 border-t-[#F59E0B] p-4 shadow-sm flex flex-col items-center text-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-[#F59E0B] text-white flex items-center justify-center shadow-sm">
+            <Tractor className="w-4 h-4" />
+          </div>
+          <div className="text-xl font-black text-[#B45309]">{formatINR(summary.equipAndUtilities)}</div>
+          <div className="text-[10px] font-bold text-[#64748B] tracking-wider uppercase">{s.kpiEquipUtilities}</div>
+        </div>
+
+        <div
+          className={`bg-white rounded-2xl border border-[#E2E8F0] border-t-4 p-4 shadow-sm flex flex-col items-center text-center gap-2 ${
+            summary.netProfit >= 0 ? 'border-t-[#16A34A]' : 'border-t-[#DC2626]'
+          }`}
+        >
+          <div
+            className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-sm ${
+              summary.netProfit >= 0 ? 'bg-[#16A34A]' : 'bg-[#DC2626]'
+            }`}
+          >
+            <PiggyBank className="w-4 h-4" />
+          </div>
+          <div className={`text-xl font-black ${summary.netProfit >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>
+            {formatINR(summary.netProfit)}
+          </div>
+          <div className="text-[10px] font-bold text-[#64748B] tracking-wider uppercase">
+            {summary.netProfit >= 0 ? s.kpiProfit : s.kpiLoss}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] border-t-4 border-t-[#3B82F6] p-4 shadow-sm flex flex-col items-center text-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-[#3B82F6] text-white flex items-center justify-center shadow-sm">
+            <Percent className="w-4 h-4" />
+          </div>
+          <div className="text-xl font-black text-[#1D4ED8]">{summary.profitMargin}%</div>
+          <div className="text-[10px] font-bold text-[#64748B] tracking-wider uppercase">{s.kpiMargin}</div>
+        </div>
+      </div>
+
+      {/* 2-Column Charts Grid: Revenue & Expenses Bar Chart + Expense Breakdown Donut */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Left: Revenue, Expenses & Profit Bar Chart by Crop Plan */}
+        <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-5 sm:p-6 space-y-4">
+          <h3 className="text-sm font-black text-[#101828]">{s.chartBarTitle}</h3>
+
+          <div className="space-y-4">
+            {plans.map((p) => {
+              const rev = Math.round((Number(p.expectedRevenue) || 0) * scenarioMultiplier);
+              const exp = Math.round(
+                (Number(p.seedCost) || 0) +
+                  (Number(p.fertilizerCost) || 0) +
+                  (Number(p.labourCost) || 0) +
+                  (Number(p.equipmentCost) || 0) +
+                  (Number(p.waterElectricityCost) || 0)
+              );
+              const profit = rev - exp;
+              const revW = Math.min(100, Math.round((rev / maxBarScale) * 100));
+              const expW = Math.min(100, Math.round((exp / maxBarScale) * 100));
+              const profW = Math.min(100, Math.round((Math.abs(profit) / maxBarScale) * 100));
+
+              return (
+                <div key={p.id} className="space-y-1.5 border-b border-slate-100 pb-3 last:border-b-0 last:pb-0">
+                  <div className="flex items-center justify-between text-xs font-extrabold text-[#101828]">
+                    <span>
+                      {p.cropName} <span className="text-[#64748B] font-semibold">({p.acres} ac)</span>
+                    </span>
+                    <span className={profit >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}>
+                      {formatINR(profit)}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 text-[10px] font-bold">
+                    <div className="flex items-center gap-2">
+                      <span className="w-16 text-[#64748B] shrink-0">{s.kpiRevenue}</span>
+                      <div className="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-[#10B981] rounded-full transition-all" style={{ width: `${revW}%` }} />
+                      </div>
+                      <span className="w-20 text-right text-[#047857]">{formatINR(rev)}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="w-16 text-[#64748B] shrink-0">{s.totalLabel}</span>
+                      <div className="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-[#E11D48] rounded-full transition-all" style={{ width: `${expW}%` }} />
+                      </div>
+                      <span className="w-20 text-right text-[#BE123C]">{formatINR(exp)}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="w-16 text-[#64748B] shrink-0">{profit >= 0 ? s.kpiProfit : s.kpiLoss}</span>
+                      <div className="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${profit >= 0 ? 'bg-[#3B82F6]' : 'bg-[#DC2626]'}`}
+                          style={{ width: `${profW}%` }}
+                        />
+                      </div>
+                      <span className={`w-20 text-right ${profit >= 0 ? 'text-[#1D4ED8]' : 'text-[#DC2626]'}`}>
+                        {formatINR(profit)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right: Expense Breakdown Donut Chart */}
+        <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-5 sm:p-6 space-y-4">
+          <h3 className="text-sm font-black text-[#101828]">{s.chartDonutTitle}</h3>
+
+          <div className="flex flex-col sm:flex-row items-center gap-6">
+            <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
+              <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
+                <circle cx="70" cy="70" r="52" fill="none" stroke="#F1F5F9" strokeWidth="20" />
+                {donutSegments.map((seg) => (
+                  <circle
+                    key={seg.key}
+                    cx="70"
+                    cy="70"
+                    r="52"
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth="20"
+                    strokeDasharray={seg.dashArray}
+                    strokeDashoffset={seg.dashOffset}
+                  />
+                ))}
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-3">
+                <span className="text-[10px] font-bold text-[#64748B] uppercase">{s.totalLabel}</span>
+                <span className="text-sm font-black text-[#101828]">{formatINR(summary.totalExpenses)}</span>
+              </div>
+            </div>
+
+            <div className="flex-1 w-full space-y-2 text-xs">
+              {donutSegments.map((seg) => (
+                <div key={seg.key} className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
+                    <span className="font-semibold text-[#334155] truncate">{s[seg.labelKey].replace(' (₹)', '')}</span>
+                  </div>
+                  <div className="font-extrabold text-[#101828] shrink-0">
+                    {seg.pct.toFixed(1)}% <span className="text-[#64748B] font-semibold">({formatINR(seg.value)})</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default FarmerExpenseProfitDashboard;

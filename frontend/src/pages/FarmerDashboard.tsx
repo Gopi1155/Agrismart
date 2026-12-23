@@ -9,6 +9,7 @@ import AgriSmartBanner from '../components/AgriSmartBanner';
 import DistrictSupportWidget from '../components/DistrictSupportWidget';
 import SpeechMicButton from '../components/SpeechMicButton';
 import GuestLockedNotice from '../components/GuestLockedNotice';
+import FarmerExpenseProfitDashboard from '../components/FarmerExpenseProfitDashboard';
 import {
   TrendingUp,
   TestTube,
@@ -404,6 +405,9 @@ const FarmerDashboard: React.FC = () => {
 
 
       <AgriSmartBanner />
+
+      {/* Farm Revenue, Expenditure & Profit Analytics Dashboard (13 Languages) */}
+      <FarmerExpenseProfitDashboard />
 
       {/* 7 Primary Farmer Dashboard Service Sections */}
       <div className="space-y-3">
