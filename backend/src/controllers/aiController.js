@@ -19,7 +19,9 @@ const invokeInternalController = (fn, req) =>
         resolve({ status: this.statusCode, data: payload });
       }
     };
-    Promise.resolve(fn(req, res)).catch(() => resolve({ status: 500, data: null }));
+    Promise.resolve()
+      .then(() => fn(req, res))
+      .catch(() => resolve({ status: 500, data: null }));
   });
 
 const AI_LANGUAGE_NAMES = {
@@ -43,7 +45,8 @@ async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg', option
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) return null;
 
-  const { timeoutMs = 15000, maxModels = 5 } = options || {};
+  const { timeoutMs = 15000, totalTimeoutMs = 18000, maxModels = 5 } = options || {};
+  const deadline = Date.now() + totalTimeoutMs;
   const candidateModels = [
     'gemini-flash-lite-latest',
     'gemini-2.5-flash-lite',
@@ -78,6 +81,9 @@ async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg', option
   parts.push({ text: prompt });
 
   for (const model of candidateModels) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 800) break;
+    const effectiveTimeout = Math.min(timeoutMs, remainingMs);
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
       const response = await axios.post(url, {
@@ -87,7 +93,7 @@ async function callGeminiAi(prompt, imageBase64, mimeType = 'image/jpeg', option
         }
       }, {
         headers: { 'Content-Type': 'application/json' },
-        timeout: timeoutMs
+        timeout: effectiveTimeout
       });
 
       const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -281,7 +287,7 @@ Respond with JSON only matching this schema:
   ]
 }`;
 
-      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 9000, maxModels: 2 });
+      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 6500, totalTimeoutMs: 8500, maxModels: 2 });
       if (aiResult && aiResult.data && Array.isArray(aiResult.data.recommendedCrops) && aiResult.data.recommendedCrops.length > 0) {
         aiRecommendations = {
           crops: aiResult.data.recommendedCrops,
@@ -425,7 +431,7 @@ Respond in valid JSON only with this exact schema:
   ]
 }`;
 
-      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, { timeoutMs: 9000, maxModels: 2 });
+      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, { timeoutMs: 6500, totalTimeoutMs: 8500, maxModels: 2 });
       if (aiResult && aiResult.data) {
         if (aiResult.data.isLeafOrPlant === false || aiResult.data.diseaseName === 'NOT_A_PLANT_OR_LEAF') {
           return res.json({
@@ -915,7 +921,7 @@ Respond with valid JSON ONLY matching this exact schema:
   "authenticityCheckTips": ["<Authenticity tip 1 in ${targetLanguageName}>", "<Tip 2>"]
 }`;
 
-      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, { timeoutMs: 9000, maxModels: 2 });
+      const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, { timeoutMs: 6500, totalTimeoutMs: 8500, maxModels: 2 });
       if (aiResult && aiResult.data) {
         if (aiResult.data.isAgroProduct === false) {
           return res.json({
@@ -1096,7 +1102,7 @@ Respond with valid JSON ONLY matching this schema:
   }
 }`;
 
-      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 9000, maxModels: 2 });
+      const aiResult = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 6500, totalTimeoutMs: 8500, maxModels: 2 });
       if (aiResult && aiResult.data && Array.isArray(aiResult.data.diseaseOutbreakForecast)) {
         analytics = {
           ...aiResult.data,
@@ -1235,8 +1241,8 @@ exports.askVoiceAssistant = async (req, res) => {
     const lowerQ = cleanQuery.toLowerCase();
     const matchedCrop = cropHints.find((c) => lowerQ.includes(c)) || '';
 
-    const withFastTimeout = (promise, ms = 3500) =>
-      Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
+    const withFastTimeout = (promise, ms = 1500) =>
+      Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]).catch(() => null);
 
     const [weatherRes, mandiRes] = await Promise.all([
       withFastTimeout(
@@ -1294,7 +1300,7 @@ Respond with valid JSON ONLY:
     let modelUsed = 'AGRISMART_VOICE_FALLBACK';
 
     if (process.env.AI_API_KEY) {
-      const aiResp = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 8500, maxModels: 2 });
+      const aiResp = await callGeminiAi(prompt, undefined, 'image/jpeg', { timeoutMs: 4800, totalTimeoutMs: 6500, maxModels: 2 });
       if (aiResp?.data?.reply) {
         result = aiResp.data;
         modelUsed = aiResp.modelUsed || 'gemini';

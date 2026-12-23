@@ -104,6 +104,10 @@ const ProtectedRoute: React.FC<{
 };
 
 const AppContent: React.FC = () => {
+  React.useEffect(() => {
+    fetch('/api/health').catch(() => {});
+  }, []);
+
   return (
     <div className="flex flex-col min-h-screen bg-mesh-canvas text-agri-text font-sans">
       <RouteLanguageSync />

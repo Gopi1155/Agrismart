@@ -217,6 +217,12 @@ const MultilingualVoiceAssistant: React.FC = () => {
   }, [messages, isOpen]);
 
   useEffect(() => {
+    if (shouldShow && isOpen) {
+      fetch('/api/health').catch(() => {});
+    }
+  }, [shouldShow, isOpen]);
+
+  useEffect(() => {
     return () => stopSpeaking();
   }, []);
 

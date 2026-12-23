@@ -31,17 +31,33 @@ export async function safeReadJson<T = any>(res: Response): Promise<T | null> {
  */
 export async function fetchAuthWithRetry(
   url: string,
-  init: RequestInit
+  init: RequestInit,
+  maxRetries = 2
 ): Promise<{ res: Response; data: any }> {
-  let res = await fetch(url, init);
-  let data = await safeReadJson(res);
+  let attempt = 0;
+  let lastError: unknown = null;
 
-  const shouldRetry = !data && (res.status === 502 || res.status === 503 || res.status === 504 || res.status >= 500);
-  if (shouldRetry) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    res = await fetch(url, init);
-    data = await safeReadJson(res);
+  while (attempt <= maxRetries) {
+    try {
+      const res = await fetch(url, init);
+      const data = await safeReadJson(res);
+      const isTransientGateway =
+        res.status === 502 || res.status === 503 || res.status === 504 || (!data && res.status >= 500);
+
+      if (!isTransientGateway || attempt === maxRetries) {
+        return { res, data };
+      }
+    } catch (err) {
+      lastError = err;
+      if (attempt === maxRetries) {
+        throw lastError;
+      }
+    }
+
+    const delayMs = 2000 + attempt * 1500;
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    attempt += 1;
   }
 
-  return { res, data };
+  throw lastError instanceof Error ? lastError : new Error('Request failed');
 }
