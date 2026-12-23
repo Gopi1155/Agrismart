@@ -292,7 +292,7 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
             <div className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-slate-950/15 to-slate-950/40"></div>
           </div>
 
-          <div className="w-full max-w-6xl mx-auto flex-1 flex flex-col justify-between py-3 sm:py-6 relative z-10">
+          <div className="w-full px-2 sm:px-4 flex-1 flex flex-col justify-between py-3 sm:py-6 relative z-10">
             
             {/* Top Bar with Back Arrow & Header */}
             <div>
@@ -396,7 +396,7 @@ const SplashAndLanguageFlow: React.FC<SplashAndLanguageFlowProps> = ({
             <div className="absolute inset-0 bg-gradient-to-b from-slate-950/25 via-transparent to-slate-950/35"></div>
           </div>
 
-          <div className="w-full max-w-7xl mx-auto flex-1 flex flex-col justify-between py-3 sm:py-6 relative z-10">
+          <div className="w-full px-2 sm:px-4 flex-1 flex flex-col justify-between py-3 sm:py-6 relative z-10">
             
             {/* Top Bar with Back Arrow & Header */}
             <div>

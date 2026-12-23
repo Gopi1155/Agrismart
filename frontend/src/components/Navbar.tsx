@@ -57,7 +57,7 @@ const Navbar: React.FC = () => {
     <>
       <nav className="bg-[#0B1220]/85 backdrop-blur-xl border-b border-white/10 text-[#F8FAFC] sticky top-0 z-40 shadow-[0_8px_32px_rgba(2,6,23,0.35)] transition-all">
         <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent pointer-events-none" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16 sm:h-20">
             
             {/* Logo -> Redirects to Roles Selection Page */}

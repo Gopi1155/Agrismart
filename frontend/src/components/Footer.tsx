@@ -6,7 +6,7 @@ const Footer: React.FC = () => {
   return (
     <footer className="relative bg-[#0B1220]/95 backdrop-blur-xl text-white border-t border-white/10 mt-12 overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent pointer-events-none" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
         <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
           
           {/* AgriSmart 2.0 Brand Col */}

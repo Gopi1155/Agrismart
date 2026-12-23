@@ -197,7 +197,7 @@ const DistrictConfig: React.FC = () => {
 
   if (!isSuperAdmin) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-4">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-16 text-center space-y-4">
         <div className="w-16 h-16 bg-rose-500/20 border border-rose-500/40 rounded-3xl flex items-center justify-center mx-auto text-rose-400 text-3xl shadow-xl">
           🚫
         </div>
@@ -210,7 +210,7 @@ const DistrictConfig: React.FC = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       
       {/* Header */}
       <div className="bg-slate-800 p-6 sm:p-8 rounded-3xl border border-slate-700 shadow-xl flex justify-between items-center">

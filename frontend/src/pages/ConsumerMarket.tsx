@@ -99,7 +99,7 @@ const ConsumerMarket: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
       <div className="bg-gradient-to-r from-blue-700 to-agri-800 text-white p-6 sm:p-8 rounded-3xl shadow-lg">
         <span className="text-xs bg-amber-400 text-gray-950 font-bold px-2.5 py-0.5 rounded-full uppercase">

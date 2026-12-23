@@ -88,7 +88,7 @@ const AdminNavbar: React.FC = () => {
 
   return (
     <nav className="bg-slate-950/80 backdrop-blur-2xl border-b border-white/10 text-white sticky top-0 z-40 shadow-[0_12px_36px_-16px_rgba(2,6,23,0.9)] transition-all font-['Plus_Jakarta_Sans',sans-serif]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full px-4 sm:px-6 lg:px-8">
 
         {/* Top Utility Row: Brand & Role on Left, Language & Exit on Right */}
         <div className="flex justify-between items-center gap-3 py-3">

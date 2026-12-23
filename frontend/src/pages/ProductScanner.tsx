@@ -371,7 +371,7 @@ const ProductScanner: React.FC = () => {
   };
 
   return (
-    <div dir={language === 'ur' ? 'rtl' : 'ltr'} className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div dir={language === 'ur' ? 'rtl' : 'ltr'} className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       <BackButton />
 
       {/* Header Banner */}

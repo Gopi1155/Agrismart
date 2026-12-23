@@ -420,7 +420,7 @@ const AquacultureDashboard: React.FC = () => {
   const crabsCount = mandiItems.filter(i => getFishCategory(i.commodity) === 'Crabs').length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
       {/* ======================================================== */}
       {/* CASE A: DEDICATED SEPARATE PAGE VIEW FOR CLICKED SERVICE */}

@@ -72,7 +72,7 @@ const RequestDetails: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-12 text-center text-agri-700 font-bold text-sm animate-pulse">
+      <div className="w-full px-4 py-12 text-center text-agri-700 font-bold text-sm animate-pulse">
         Loading AgriSmart Request Details...
       </div>
     );
@@ -80,14 +80,14 @@ const RequestDetails: React.FC = () => {
 
   if (!request) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-12 text-center text-gray-500 text-sm">
+      <div className="w-full px-4 py-12 text-center text-gray-500 text-sm">
         Request record not found.
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       
       <Link to="/my-requests" className="inline-flex items-center space-x-1 text-xs font-bold text-agri-700 hover:text-agri-600">
         <ArrowLeft className="w-4 h-4" />

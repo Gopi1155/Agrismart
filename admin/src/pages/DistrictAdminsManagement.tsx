@@ -198,7 +198,7 @@ const DistrictAdminsManagement: React.FC = () => {
   const availableDistrictsForReassign = getDistrictsForState(reassignState);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8 font-['Plus_Jakarta_Sans',sans-serif]">
       
       {/* Top Banner & Heading */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-700 shadow-xl relative overflow-hidden">

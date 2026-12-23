@@ -192,7 +192,7 @@ const FarmerDashboard: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       
       {/* Welcome Card with Realtime Weather on Right Side */}
       <div className="bg-gradient-to-br from-[#0B1220] via-[#101828] to-[#0F241D] text-white rounded-3xl p-6 sm:p-8 shadow-[0_20px_50px_-12px_rgba(2,6,23,0.45)] relative overflow-hidden border border-white/10 reveal-card">

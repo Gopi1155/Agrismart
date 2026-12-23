@@ -82,7 +82,7 @@ const AdminDashboard: React.FC = () => {
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       
       {/* Admin Title & Role Banner */}
       <div className={`admin-card p-6 sm:p-8 rounded-3xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative overflow-hidden ${

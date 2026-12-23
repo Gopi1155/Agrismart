@@ -31,7 +31,7 @@ const AuditLogs: React.FC = () => {
 
   if (!isSuperAdmin) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-4 font-['Plus_Jakarta_Sans',sans-serif]">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-16 text-center space-y-4 font-['Plus_Jakarta_Sans',sans-serif]">
         <div className="w-16 h-16 bg-rose-500/20 border border-rose-500/40 rounded-3xl flex items-center justify-center mx-auto text-rose-400 text-3xl shadow-xl">
           📜
         </div>
@@ -44,7 +44,7 @@ const AuditLogs: React.FC = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <div className="bg-slate-800 p-6 sm:p-8 rounded-3xl border border-slate-700 shadow-xl flex justify-between items-center">
         <div>
           <span className="text-xs bg-amber-500 text-slate-950 font-bold px-2.5 py-0.5 rounded-full uppercase">
