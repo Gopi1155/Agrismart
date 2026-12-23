@@ -10,6 +10,7 @@ import Navbar from './components/Navbar';
 import GuestBanner from './components/GuestBanner';
 import Footer from './components/Footer';
 import RouteLanguageSync from './components/RouteLanguageSync';
+import MultilingualVoiceAssistant from './components/MultilingualVoiceAssistant';
 
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -150,6 +151,7 @@ const AppContent: React.FC = () => {
       </main>
 
       <Footer />
+      <MultilingualVoiceAssistant />
     </div>
   );
 };

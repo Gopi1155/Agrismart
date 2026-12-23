@@ -1203,3 +1203,140 @@ Respond with valid JSON ONLY matching this schema:
     return res.status(500).json({ success: false, message: error.message });
   }
 };
+
+// @desc    Conversational Multilingual AI Voice Assistant across all 13 Indian languages
+// @route   POST /api/ai/voice-assistant
+// @access  Private (Authenticated users)
+exports.askVoiceAssistant = async (req, res) => {
+  try {
+    const {
+      query = '',
+      language = 'en',
+      district = '',
+      state = '',
+      role = '',
+      history = []
+    } = req.body || {};
+
+    const cleanQuery = String(query || '').trim();
+    if (!cleanQuery) {
+      return res.status(400).json({ success: false, message: 'Please speak or type a question.' });
+    }
+
+    const langCode = String(language || req.user?.preferredLanguage || 'en').trim().toLowerCase();
+    const targetLanguageName = AI_LANGUAGE_NAMES[langCode] || 'English';
+    const cleanDistrict = String(district || req.user?.district || 'Guntur').trim();
+    const cleanState = String(state || req.user?.state || 'Andhra Pradesh').trim();
+    const userRole = String(role || req.user?.role || 'FARMER').trim().toUpperCase();
+
+    // Detect optional commodity keyword for targeted live Mandi lookup
+    const cropHints = ['tomato', 'onion', 'potato', 'rice', 'paddy', 'cotton', 'chilli', 'maize', 'wheat', 'groundnut', 'turmeric', 'banana', 'fish', 'shrimp', 'prawn'];
+    const lowerQ = cleanQuery.toLowerCase();
+    const matchedCrop = cropHints.find((c) => lowerQ.includes(c)) || '';
+
+    const [weatherRes, mandiRes] = await Promise.all([
+      invokeInternalController(weatherController.getWeather, {
+        query: { district: cleanDistrict, state: cleanState }
+      }),
+      invokeInternalController(mandiController.getMandiPrices, {
+        query: { state: cleanState, district: cleanDistrict, ...(matchedCrop ? { crop: matchedCrop } : {}) }
+      })
+    ]);
+
+    const liveWeather = weatherRes?.data?.weather || null;
+    const mandiRows = Array.isArray(mandiRes?.data?.data) ? mandiRes.data.data.slice(0, 4) : [];
+    const mandiSnapshot = mandiRows.length > 0
+      ? mandiRows.map((m) => `${m.commodity} (${m.market || cleanDistrict}): Modal ₹${m.modalPrice}/qtl`).join('; ')
+      : 'No exact live APMC records returned for this filter';
+
+    const recentHistory = Array.isArray(history)
+      ? history
+          .slice(-4)
+          .map((h) => `${h.sender === 'user' ? 'User' : 'Assistant'}: ${String(h.text || '').slice(0, 180)}`)
+          .join('\n')
+      : '';
+
+    const prompt = `You are AgriSmart AI Voice Assistant, a helpful, concise Indian agricultural advisor supporting all 13 Indian languages.
+Target Output Language: **${targetLanguageName}** (code: ${langCode})
+
+User Profile & Live Local Context:
+- User Role: ${userRole}
+- Location: ${cleanDistrict}, ${cleanState}
+- Live Weather: ${liveWeather ? `${liveWeather.temp}°C, ${liveWeather.condition}, Humidity ${liveWeather.humidity}, Wind ${liveWeather.windSpeed}` : 'Unavailable'}
+- Live APMC Mandi Rates: ${mandiSnapshot}
+${recentHistory ? `\nRecent Conversation:\n${recentHistory}\n` : ''}
+User's Spoken/Typed Question:
+"${cleanQuery}"
+
+CRITICAL RULES:
+1. Write "reply", "spokenText", and all "quickReplies" STRICTLY in **${targetLanguageName}** (native script, natural conversational tone for farmers & rural users).
+2. Keep "reply" practical, clear, and concise (2-5 short sentences or bullet points) so it is easy to read AND easy to listen to aloud.
+3. "spokenText" must be clean plain-text speech (no markdown asterisks, hashtags, or emojis) ready for Text-to-Speech in ${targetLanguageName}.
+4. Set "suggestedRoute" ONLY to one of: "", "/mandi-prices", "/disease-detection", "/predictive-analytics", "/product-scanner", "/crop-recommendation", "/fertilizers", "/equipment", "/services", "/sell-crop", "/consumer-market", "/aquaculture", "/my-requests".
+
+Respond with valid JSON ONLY:
+{
+  "reply": "<Helpful response in ${targetLanguageName}>",
+  "spokenText": "<Plain speech version without markdown/emojis in ${targetLanguageName}>",
+  "quickReplies": ["<Short follow-up 1 in ${targetLanguageName}>", "<Short follow-up 2 in ${targetLanguageName}>"],
+  "suggestedRoute": "<Optional matching route or empty string>"
+}`;
+
+    let result = null;
+    let modelUsed = 'AGRISMART_VOICE_FALLBACK';
+
+    if (process.env.AI_API_KEY) {
+      const aiResp = await callGeminiAi(prompt);
+      if (aiResp?.data?.reply) {
+        result = aiResp.data;
+        modelUsed = aiResp.modelUsed || 'gemini';
+      }
+    }
+
+    if (!result) {
+      const weatherLine = liveWeather
+        ? `${cleanDistrict}: ${liveWeather.temp}°C, ${liveWeather.condition}, Humidity ${liveWeather.humidity}.`
+        : `${cleanDistrict} weather telemetry is currently refreshing.`;
+      const mandiLine = mandiRows[0]
+        ? `${mandiRows[0].commodity}: ₹${mandiRows[0].modalPrice}/qtl (${mandiRows[0].market || cleanDistrict}).`
+        : '';
+
+      const fallbackReply = /weather|rain|temp|climate|వాతావరణం|मौसम|வானிலை|ಹವಾಮಾನ/i.test(cleanQuery)
+        ? `Live Weather in ${weatherLine} Plan spraying during calm, dry hours.`
+        : /mandi|price|rate|market|ధర|मंडी|விலை|ಬೆಲೆ/i.test(cleanQuery)
+          ? (mandiLine ? `Live Mandi Price: ${mandiLine} Check Mandi Prices page for full district rates.` : `Open Mandi Prices in AgriSmart to check live APMC rates for ${cleanDistrict}.`)
+          : `AgriSmart Assistant (${userRole} • ${cleanDistrict}): ${weatherLine} ${mandiLine} You can open Disease Detection, Crop Recommendation, Fertilizers, or Equipment Rentals from the menu.`;
+
+      result = {
+        reply: fallbackReply,
+        spokenText: fallbackReply,
+        quickReplies: ['Mandi prices today', 'Weather & spray check', 'Crop advice'],
+        suggestedRoute: /mandi|price/i.test(cleanQuery)
+          ? '/mandi-prices'
+          : /disease|leaf|pest/i.test(cleanQuery)
+            ? '/disease-detection'
+            : ''
+      };
+    }
+
+    const reply = String(result.reply || '').trim();
+    const spokenText = String(result.spokenText || reply)
+      .replace(/[*#_`~>•]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    return res.json({
+      success: true,
+      language: langCode,
+      languageName: targetLanguageName,
+      reply,
+      spokenText,
+      quickReplies: Array.isArray(result.quickReplies) ? result.quickReplies.slice(0, 3) : [],
+      suggestedRoute: typeof result.suggestedRoute === 'string' ? result.suggestedRoute : '',
+      modelUsed
+    });
+  } catch (error) {
+    console.error('Voice assistant error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};

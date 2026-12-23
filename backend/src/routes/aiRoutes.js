@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { recommendCrop, detectDisease, scanProduct, getPredictiveAnalytics } = require('../controllers/aiController');
+const { recommendCrop, detectDisease, scanProduct, getPredictiveAnalytics, askVoiceAssistant } = require('../controllers/aiController');
 const { protect } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 
@@ -9,5 +9,6 @@ router.post('/crop-recommendation', recommendCrop);
 router.post('/disease-detection', upload.single('image'), detectDisease);
 router.post('/scan-product', upload.single('image'), scanProduct);
 router.post('/predictive-analytics', getPredictiveAnalytics);
+router.post('/voice-assistant', askVoiceAssistant);
 
 module.exports = router;
