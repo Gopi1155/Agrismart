@@ -24,7 +24,26 @@ import {
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useLanguage, LanguageCode } from '../context/LanguageContext';
+
+const SIDEBAR_EXTRA: Record<
+  LanguageCode,
+  { privacyPolicy: string; districtHubs: string; fishMandi: string; aeratorsEquip: string; pondServices: string }
+> = {
+  en: { privacyPolicy: 'Privacy & Policy', districtHubs: 'District Hubs', fishMandi: 'Fish & Mandi Rates', aeratorsEquip: 'Aerators & Equipment', pondServices: 'Pond & Lab Services' },
+  te: { privacyPolicy: 'గోప్యత & విధానం', districtHubs: 'జిల్లా కేంద్రాలు', fishMandi: 'చేపలు & మండి ధరలు', aeratorsEquip: 'ఏరేటర్లు & యంత్రాలు', pondServices: 'చెరువు & ల్యాబ్ సేవలు' },
+  hi: { privacyPolicy: 'गोपनीयता और नीति', districtHubs: 'जिला केंद्र', fishMandi: 'मछली और मंडी भाव', aeratorsEquip: 'एरेटर और उपकरण', pondServices: 'तालाब और लैब सेवाएँ' },
+  ta: { privacyPolicy: 'தனியுரிமை & கொள்கை', districtHubs: 'மாவட்ட மையங்கள்', fishMandi: 'மீன் & மண்டி விலை', aeratorsEquip: 'ஏரேட்டர்கள் & கருவிகள்', pondServices: 'குளம் & ஆய்வக சேவைகள்' },
+  kn: { privacyPolicy: 'ಗೌಪ್ಯತೆ ಮತ್ತು ನೀತಿ', districtHubs: 'ಜಿಲ್ಲಾ ಕೇಂದ್ರಗಳು', fishMandi: 'ಮೀನು ಮತ್ತು ಮಂಡಿ ದರ', aeratorsEquip: 'ಏರೇಟರ್‌ಗಳು ಮತ್ತು ಉಪಕರಣ', pondServices: 'ಕೊಳ ಮತ್ತು ಲ್ಯಾಬ್ ಸೇವೆಗಳು' },
+  ml: { privacyPolicy: 'സ്വകാര്യത & നയം', districtHubs: 'ജില്ലാ ഹബ്ബുകൾ', fishMandi: 'മത്സ്യവും മണ്ടി വിലയും', aeratorsEquip: 'എയറേറ്ററുകൾ & യന്ത്രങ്ങൾ', pondServices: 'കുളം & ലാബ് സേവനങ്ങൾ' },
+  mr: { privacyPolicy: 'गोपनीयता व धोरण', districtHubs: 'जिल्हा केंद्रे', fishMandi: 'मासे व मंडी भाव', aeratorsEquip: 'एअरेटर व यंत्रे', pondServices: 'तलाव व लॅब सेवा' },
+  bn: { privacyPolicy: 'গোপনীয়তা ও নীতি', districtHubs: 'জেলা কেন্দ্র', fishMandi: 'মাছ ও মান্ডি দাম', aeratorsEquip: 'এয়ারেটর ও যন্ত্রপাতি', pondServices: 'পুকুর ও ল্যাব সেবা' },
+  gu: { privacyPolicy: 'ગોપનીયતા અને નીતિ', districtHubs: 'જિલ્લા કેન્દ્રો', fishMandi: 'માછલી અને મંડી ભાવ', aeratorsEquip: 'એરેટર્સ અને સાધનો', pondServices: 'તળાવ અને લેબ સેવાઓ' },
+  pa: { privacyPolicy: 'ਗੋਪਨੀਯਤਾ ਤੇ ਨੀਤੀ', districtHubs: 'ਜ਼ਿਲ੍ਹਾ ਕੇਂਦਰ', fishMandi: 'ਮੱਛੀ ਤੇ ਮੰਡੀ ਭਾਅ', aeratorsEquip: 'ਏਅਰੇਟਰ ਤੇ ਮਸ਼ੀਨਾਂ', pondServices: 'ਤਲਾਬ ਤੇ ਲੈਬ ਸੇਵਾਵਾਂ' },
+  or: { privacyPolicy: 'ଗୋପନୀୟତା ଓ ନୀତି', districtHubs: 'ଜିଲ୍ଲା କେନ୍ଦ୍ର', fishMandi: 'ମାଛ ଓ ମଣ୍ଡି ଦର', aeratorsEquip: 'ଏରେଟର ଓ ଯନ୍ତ୍ରପାତି', pondServices: 'ପୋଖରୀ ଓ ଲ୍ୟାବ ସେବା' },
+  as: { privacyPolicy: 'গোপনীয়তা আৰু নীতি', districtHubs: 'জিলা কেন্দ্ৰ', fishMandi: 'মাছ আৰু মণ্ডি দাম', aeratorsEquip: 'এয়াৰেটৰ আৰু যন্ত্ৰপাতি', pondServices: 'পুখুৰী আৰু লেব সেৱা' },
+  ur: { privacyPolicy: 'رازداری اور پالیسی', districtHubs: 'ضلعی مراکز', fishMandi: 'مچھلی اور منڈی نرخ', aeratorsEquip: 'ایریٹرز اور آلات', pondServices: 'تالاب اور لیب خدمات' }
+};
 
 interface SidebarItem {
   to: string;
@@ -48,7 +67,8 @@ const getRoleFromPath = (path: string): string | null => {
 
 const RoleSidebar: React.FC = () => {
   const { user, isAuthenticated, isGuest, guestRole } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const extra = SIDEBAR_EXTRA[language] || SIDEBAR_EXTRA.en;
   const location = useLocation();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -72,23 +92,23 @@ const RoleSidebar: React.FC = () => {
 
   const buildItemsForRole = (role: string): SidebarItem[] => {
     const commonBottom: SidebarItem[] = [
-      { to: '/my-requests', label: 'Requests & Orders', icon: ClipboardList, section: 'bottom' },
+      { to: '/my-requests', label: t('my_requests') || 'Requests & Orders', icon: ClipboardList, section: 'bottom' },
       { to: `/profile?role=${encodeURIComponent(role)}`, label: t('profile') || 'Account', icon: UserIcon, section: 'bottom' },
-      { to: '/contact-us', label: 'Help & Support', icon: HelpCircle, section: 'bottom' },
-      { to: '/privacy-policy', label: 'Privacy & Policy', icon: ShieldCheck, section: 'bottom' }
+      { to: '/contact-us', label: t('contact_us') || 'Help & Support', icon: HelpCircle, section: 'bottom' },
+      { to: '/privacy-policy', label: extra.privacyPolicy, icon: ShieldCheck, section: 'bottom' }
     ];
 
     switch (role) {
       case 'CONSUMER':
         return [
-          { to: '/consumer-market', label: 'Dashboard', icon: LayoutDashboard, section: 'main' },
+          { to: '/consumer-market', label: t('dashboard') || 'Dashboard', icon: LayoutDashboard, section: 'main' },
           { to: '/mandi-prices', label: t('mandi_prices') || 'Mandi Prices', icon: TrendingUp, section: 'main' },
-          { to: '/cart', label: 'Cart & Checkout', icon: ShoppingCart, section: 'main' },
+          { to: '/cart', label: t('cart') || 'Cart', icon: ShoppingCart, section: 'main' },
           ...commonBottom
         ];
       case 'AGRI_SHOP':
         return [
-          { to: '/agri-shop-portal', label: 'Dashboard', icon: Store, section: 'main' },
+          { to: '/agri-shop-portal', label: t('dashboard') || 'Dashboard', icon: Store, section: 'main' },
           { to: '/fertilizers', label: t('fertilizers') || 'Fertilizers Catalog', icon: FlaskConical, section: 'main' },
           { to: '/product-scanner', label: t('product_scanner') || 'Product Scanner', icon: QrCode, section: 'main' },
           { to: '/mandi-prices', label: t('mandi_prices') || 'Mandi Prices', icon: TrendingUp, section: 'main' },
@@ -96,7 +116,7 @@ const RoleSidebar: React.FC = () => {
         ];
       case 'EQUIPMENT_PROVIDER':
         return [
-          { to: '/equipment-provider-portal', label: 'Dashboard', icon: LayoutDashboard, section: 'main' },
+          { to: '/equipment-provider-portal', label: t('dashboard') || 'Dashboard', icon: LayoutDashboard, section: 'main' },
           { to: '/equipment', label: t('equipment') || 'Equipment Fleet', icon: Tractor, section: 'main' },
           { to: '/services', label: t('services') || 'Farm Services', icon: Wrench, section: 'main' },
           { to: '/mandi-prices', label: t('mandi_prices') || 'Mandi Prices', icon: TrendingUp, section: 'main' },
@@ -104,32 +124,32 @@ const RoleSidebar: React.FC = () => {
         ];
       case 'SERVICE_PROVIDER':
         return [
-          { to: '/service-provider-portal', label: 'Dashboard', icon: LayoutDashboard, section: 'main' },
+          { to: '/service-provider-portal', label: t('dashboard') || 'Dashboard', icon: LayoutDashboard, section: 'main' },
           { to: '/services', label: t('services') || 'Services Catalog', icon: Wrench, section: 'main' },
           { to: '/disease-detection', label: t('disease_detect') || 'Disease Detection', icon: Bug, section: 'main' },
-          { to: '/predictive-analytics', label: 'Yield & Risk Forecast', icon: Activity, section: 'main' },
+          { to: '/predictive-analytics', label: t('predictive_analytics') || 'Yield & Risk Forecast', icon: Activity, section: 'main' },
           ...commonBottom
         ];
       case 'DELIVERY_PARTNER':
         return [
-          { to: '/delivery-partner-portal', label: 'Dashboard', icon: Truck, section: 'main' },
-          { to: '/mandi-prices', label: 'District Hubs', icon: TrendingUp, section: 'main' },
+          { to: '/delivery-partner-portal', label: t('dashboard') || 'Dashboard', icon: Truck, section: 'main' },
+          { to: '/mandi-prices', label: extra.districtHubs, icon: TrendingUp, section: 'main' },
           ...commonBottom
         ];
       case 'AQUACULTURE':
       case 'AQUACULTURE_PROVIDER':
         return [
-          { to: '/aquaculture', label: 'Dashboard', icon: Fish, section: 'main' },
-          { to: '/mandi-prices', label: 'Fish & Mandi Rates', icon: TrendingUp, section: 'main' },
-          { to: '/equipment', label: 'Aerators & Equipment', icon: Tractor, section: 'main' },
-          { to: '/services', label: 'Pond & Lab Services', icon: Wrench, section: 'main' },
+          { to: '/aquaculture', label: t('dashboard') || 'Dashboard', icon: Fish, section: 'main' },
+          { to: '/mandi-prices', label: extra.fishMandi, icon: TrendingUp, section: 'main' },
+          { to: '/equipment', label: extra.aeratorsEquip, icon: Tractor, section: 'main' },
+          { to: '/services', label: extra.pondServices, icon: Wrench, section: 'main' },
           { to: '/product-scanner', label: t('product_scanner') || 'Feed & Product Scan', icon: QrCode, section: 'main' },
           ...commonBottom
         ];
       case 'FARMER':
       default:
         return [
-          { to: '/farmer-dashboard', label: 'Dashboard', icon: LayoutDashboard, section: 'main' },
+          { to: '/farmer-dashboard', label: t('dashboard') || 'Dashboard', icon: LayoutDashboard, section: 'main' },
           { to: '/mandi-prices', label: t('mandi_prices') || 'Mandi Prices', icon: TrendingUp, section: 'main' },
           { to: '/fertilizers', label: t('fertilizers') || 'Fertilizers', icon: FlaskConical, section: 'main' },
           { to: '/sell-crop', label: t('sell_crop') || 'Sell Harvest', icon: Sprout, section: 'main' },
@@ -137,9 +157,9 @@ const RoleSidebar: React.FC = () => {
           { to: '/services', label: t('services') || 'Services', icon: Wrench, section: 'main' },
           { to: '/crop-recommendation', label: t('crop_recommendation') || 'Crop Suitability', icon: Sprout, section: 'main' },
           { to: '/disease-detection', label: t('disease_detect') || 'Disease Detection', icon: Bug, section: 'main' },
-          { to: '/predictive-analytics', label: 'Yield & Risk Forecast', icon: Activity, section: 'main' },
+          { to: '/predictive-analytics', label: t('predictive_analytics') || 'Yield & Risk Forecast', icon: Activity, section: 'main' },
           { to: '/product-scanner', label: t('product_scanner') || 'Product Scanner', icon: QrCode, section: 'main' },
-          { to: '/cart', label: 'Cart', icon: ShoppingCart, section: 'main' },
+          { to: '/cart', label: t('cart') || 'Cart', icon: ShoppingCart, section: 'main' },
           ...commonBottom
         ];
     }

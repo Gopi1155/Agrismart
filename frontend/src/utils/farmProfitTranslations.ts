@@ -514,70 +514,85 @@ export function getFarmProfitStrings(lang: LanguageCode): FarmProfitStrings {
   return TRANSLATIONS[lang] || EN_STRINGS;
 }
 
-export const REAL_SYNC_LABELS: Partial<Record<LanguageCode, { syncBtn: string; syncing: string; noFakeNote: string }>> = {
+export const REAL_SYNC_LABELS: Partial<
+  Record<LanguageCode, { syncBtn: string; syncing: string; noFakeNote: string; liveMandiPrefix: string }>
+> = {
   en: {
     syncBtn: 'Sync Real Orders & Mandi',
     syncing: 'Syncing...',
-    noFakeNote: 'Shows only your real AgriSmart orders, live district Mandi rates, and values you enter.'
+    noFakeNote: 'Shows only your real AgriSmart orders, live district Mandi rates, and values you enter.',
+    liveMandiPrefix: 'Live District Mandi Reference'
   },
   te: {
     syncBtn: 'నిజమైన ఆర్డర్లు & మండి సమకాలీకరించు',
     syncing: 'సమకాలీకరిస్తోంది...',
-    noFakeNote: 'మీ నిజమైన AgriSmart ఆర్డర్లు, ప్రత్యక్ష జిల్లా మండి ధరలు మరియు మీరు నమోదు చేసిన విలువలు మాత్రమే చూపబడతాయి.'
+    noFakeNote: 'మీ నిజమైన AgriSmart ఆర్డర్లు, ప్రత్యక్ష జిల్లా మండి ధరలు మరియు మీరు నమోదు చేసిన విలువలు మాత్రమే చూపబడతాయి.',
+    liveMandiPrefix: 'ప్రత్యక్ష జిల్లా మండి ధర'
   },
   hi: {
     syncBtn: 'असली ऑर्डर व मंडी डेटा सिंक करें',
     syncing: 'सिंक हो रहा है...',
-    noFakeNote: 'केवल आपके वास्तविक AgriSmart ऑर्डर, लाइव मंडी भाव और आपके द्वारा दर्ज मान दिखाता है।'
+    noFakeNote: 'केवल आपके वास्तविक AgriSmart ऑर्डर, लाइव मंडी भाव और आपके द्वारा दर्ज मान दिखाता है।',
+    liveMandiPrefix: 'लाइव जिला मंडी भाव'
   },
   ta: {
     syncBtn: 'உண்மையான ஆர்டர் & மண்டி ஒத்திசை',
     syncing: 'ஒத்திசைக்கிறது...',
-    noFakeNote: 'உங்கள் உண்மையான AgriSmart ஆர்டர்கள், நேரடி மண்டி விலை மற்றும் நீங்கள் உள்ளிட்ட மதிப்புகள் மட்டுமே காட்டப்படும்.'
+    noFakeNote: 'உங்கள் உண்மையான AgriSmart ஆர்டர்கள், நேரடி மண்டி விலை மற்றும் நீங்கள் உள்ளிட்ட மதிப்புகள் மட்டுமே காட்டப்படும்.',
+    liveMandiPrefix: 'நேரடி மாவட்ட மண்டி விலை'
   },
   kn: {
     syncBtn: 'ನಿಜವಾದ ಆರ್ಡರ್ & ಮಂಡಿ ಸಿಂಕ್ ಮಾಡಿ',
     syncing: 'ಸಿಂಕ್ ಆಗುತ್ತಿದೆ...',
-    noFakeNote: 'ನಿಮ್ಮ ನಿಜವಾದ AgriSmart ಆರ್ಡರ್‌ಗಳು, ಲೈವ್ ಮಂಡಿ ದರಗಳು ಮತ್ತು ನೀವು ನಮೂದಿಸಿದ ಮೌಲ್ಯಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸುತ್ತದೆ.'
+    noFakeNote: 'ನಿಮ್ಮ ನಿಜವಾದ AgriSmart ಆರ್ಡರ್‌ಗಳು, ಲೈವ್ ಮಂಡಿ ದರಗಳು ಮತ್ತು ನೀವು ನಮೂದಿಸಿದ ಮೌಲ್ಯಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸುತ್ತದೆ.',
+    liveMandiPrefix: 'ಲೈವ್ ಜಿಲ್ಲಾ ಮಂಡಿ ದರ'
   },
   ml: {
     syncBtn: 'യഥാർത്ഥ ഓർഡറും മണ്ടിയും സിങ്ക് ചെയ്യുക',
     syncing: 'സിങ്ക് ചെയ്യുന്നു...',
-    noFakeNote: 'നിങ്ങളുടെ യഥാർത്ഥ AgriSmart ഓർഡറുകളും ലൈവ് മണ്ടി വിലകളും നിങ്ങൾ നൽകിയ തുകയും മാത്രം കാണിക്കുന്നു.'
+    noFakeNote: 'നിങ്ങളുടെ യഥാർത്ഥ AgriSmart ഓർഡറുകളും ലൈവ് മണ്ടി വിലകളും നിങ്ങൾ നൽകിയ തുകയും മാത്രം കാണിക്കുന്നു.',
+    liveMandiPrefix: 'ലൈവ് ജില്ലാ മണ്ടി നിരക്ക്'
   },
   mr: {
     syncBtn: 'खऱ्या ऑर्डर आणि मंडी डेटा सिंक करा',
     syncing: 'सिंक होत आहे...',
-    noFakeNote: 'फक्त तुमच्या खऱ्या AgriSmart ऑर्डर, थेट मंडी भाव आणि तुम्ही टाकलेली माहिती दाखवते.'
+    noFakeNote: 'फक्त तुमच्या खऱ्या AgriSmart ऑर्डर, थेट मंडी भाव आणि तुम्ही टाकलेली माहिती दाखवते.',
+    liveMandiPrefix: 'थेट जिल्हा मंडी दर'
   },
   bn: {
     syncBtn: 'আসল অর্ডার ও মান্ডি সিঙ্ক করুন',
     syncing: 'সিঙ্ক হচ্ছে...',
-    noFakeNote: 'শুধুমাত্র আপনার আসল AgriSmart অর্ডার, লাইভ মান্ডি দাম এবং আপনার দেওয়া হিসাব দেখায়।'
+    noFakeNote: 'শুধুমাত্র আপনার আসল AgriSmart অর্ডার, লাইভ মান্ডি দাম এবং আপনার দেওয়া হিসাব দেখায়।',
+    liveMandiPrefix: 'লাইভ জেলা মান্ডি দর'
   },
   gu: {
     syncBtn: 'વાસ્તવિક ઓર્ડર અને મંડી સિંક કરો',
     syncing: 'સિંક થાય છે...',
-    noFakeNote: 'ફક્ત તમારા સાચા AgriSmart ઓર્ડર, લાઇવ મંડી ભાવ અને તમે દાખલ કરેલી વિગતો દર્શાવે છે.'
+    noFakeNote: 'ફક્ત તમારા સાચા AgriSmart ઓર્ડર, લાઇવ મંડી ભાવ અને તમે દાખલ કરેલી વિગતો દર્શાવે છે.',
+    liveMandiPrefix: 'લાઇવ જિલ્લા મંડી ભાવ'
   },
   pa: {
     syncBtn: 'ਅਸਲੀ ਆਰਡਰ ਤੇ ਮੰਡੀ ਸਿੰਕ ਕਰੋ',
     syncing: 'ਸਿੰਕ ਹੋ ਰਿਹਾ ਹੈ...',
-    noFakeNote: 'ਸਿਰਫ਼ ਤੁਹਾਡੇ ਅਸਲੀ AgriSmart ਆਰਡਰ, ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਅਤੇ ਤੁਹਾਡੇ ਵੱਲੋਂ ਦਰਜ ਕੀਤੇ ਮੁੱਲ ਦਿਖਾਉਂਦਾ ਹੈ।'
+    noFakeNote: 'ਸਿਰਫ਼ ਤੁਹਾਡੇ ਅਸਲੀ AgriSmart ਆਰਡਰ, ਲਾਈਵ ਮੰਡੀ ਭਾਅ ਅਤੇ ਤੁਹਾਡੇ ਵੱਲੋਂ ਦਰਜ ਕੀਤੇ ਮੁੱਲ ਦਿਖਾਉਂਦਾ ਹੈ।',
+    liveMandiPrefix: 'ਲਾਈਵ ਜ਼ਿਲ੍ਹਾ ਮੰਡੀ ਭਾਅ'
   },
   or: {
     syncBtn: 'ପ୍ରକୃତ ଅର୍ଡର ଓ ମଣ୍ଡି ସିଙ୍କ୍ କରନ୍ତୁ',
     syncing: 'ସିଙ୍କ୍ ହେଉଛି...',
-    noFakeNote: 'କେବଳ ଆପଣଙ୍କ ପ୍ରକୃତ AgriSmart ଅର୍ଡର, ଲାଇଭ୍ ମଣ୍ଡି ଦର ଏବଂ ଆପଣ ଦେଇଥିବା ତଥ୍ୟ ଦେଖାଏ।'
+    noFakeNote: 'କେବଳ ଆପଣଙ୍କ ପ୍ରକୃତ AgriSmart ଅର୍ଡର, ଲାଇଭ୍ ମଣ୍ଡି ଦର ଏବଂ ଆପଣ ଦେଇଥିବା ତଥ୍ୟ ଦେଖାଏ।',
+    liveMandiPrefix: 'ଲାଇଭ୍ ଜିଲ୍ଲା ମଣ୍ଡି ଦର'
   },
   as: {
     syncBtn: 'প্ৰকৃত অৰ্ডাৰ আৰু মণ্ডি চিংক কৰক',
     syncing: 'চিংক হৈ আছে...',
-    noFakeNote: 'কেৱল আপোনাৰ প্ৰকৃত AgriSmart অৰ্ডাৰ, লাইভ মণ্ডি দাম আৰু আপুনি দিয়া তথ্য দেখুৱায়।'
+    noFakeNote: 'কেৱল আপোনাৰ প্ৰকৃত AgriSmart অৰ্ডাৰ, লাইভ মণ্ডি দাম আৰু আপুনি দিয়া তথ্য দেখুৱায়।',
+    liveMandiPrefix: 'লাইভ জিলা মণ্ডি দৰ'
   },
   ur: {
     syncBtn: 'اصل آرڈرز اور منڈی سنک کریں',
     syncing: 'سنک ہو رہا ہے...',
-    noFakeNote: 'صرف آپ کے حقیقی AgriSmart آرڈرز، لائیو منڈی نرخ اور آپ کی درج کردہ رقم دکھاتا ہے۔'
+    noFakeNote: 'صرف آپ کے حقیقی AgriSmart آرڈرز، لائیو منڈی نرخ اور آپ کی درج کردہ رقم دکھاتا ہے۔',
+    liveMandiPrefix: 'لائیو ضلعی منڈی نرخ'
   }
 };

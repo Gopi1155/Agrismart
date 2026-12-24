@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/api/:path((?!tts$).*)",
+      "source": "/api/:path((?!tts$|translate$).*)",
       "destination": "https://agrismart-0w25.onrender.com/api/:path*"
     },
     {

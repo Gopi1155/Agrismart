@@ -125,6 +125,25 @@ const ASSISTANT_GREETINGS: Record<LanguageCode, { title: string; welcome: string
   }
 };
 
+const ASSISTANT_UI_LABELS: Record<
+  LanguageCode,
+  { languageLabel: string; listen: string; stop: string; openFeature: string; thinking: string; launcherHint: string }
+> = {
+  en: { languageLabel: 'Language:', listen: 'Listen', stop: 'Stop', openFeature: 'Open Feature', thinking: 'Thinking & checking live district data...', launcherHint: '13 Languages • Speak / Ask AI' },
+  te: { languageLabel: 'భాష:', listen: 'వినండి', stop: 'ఆపండి', openFeature: 'ఫీచర్ తెరవండి', thinking: 'ఆలోచిస్తోంది & జిల్లా సమాచారం చూస్తోంది...', launcherHint: '13 భాషలు • మాట్లాడండి / AI అడగండి' },
+  hi: { languageLabel: 'भाषा:', listen: 'सुनें', stop: 'रोकें', openFeature: 'फ़ीचर खोलें', thinking: 'सोच रहा है और जिले का डेटा देख रहा है...', launcherHint: '13 भाषाएँ • बोलें / AI से पूछें' },
+  ta: { languageLabel: 'மொழி:', listen: 'கேளுங்கள்', stop: 'நிறுத்து', openFeature: 'அம்சத்தை திற', thinking: 'சிந்திக்கிறது & மாவட்ட தரவை பார்க்கிறது...', launcherHint: '13 மொழிகள் • பேசுங்கள் / AI கேளுங்கள்' },
+  kn: { languageLabel: 'ಭಾಷೆ:', listen: 'ಕೇಳಿ', stop: 'ನಿಲ್ಲಿಸಿ', openFeature: 'ವೈಶಿಷ್ಟ್ಯ ತೆರೆಯಿರಿ', thinking: 'ಯೋಚಿಸುತ್ತಿದೆ & ಜಿಲ್ಲಾ ಮಾಹಿತಿ ನೋಡುತ್ತಿದೆ...', launcherHint: '13 ಭಾಷೆಗಳು • ಮಾತನಾಡಿ / AI ಕೇಳಿ' },
+  ml: { languageLabel: 'ഭാഷ:', listen: 'കേൾക്കുക', stop: 'നിർത്തുക', openFeature: 'ഫീച്ചർ തുറക്കുക', thinking: 'ചിന്തിക്കുന്നു & ജില്ലാ വിവരങ്ങൾ പരിശോധിക്കുന്നു...', launcherHint: '13 ഭാഷകൾ • സംസാരിക്കൂ / AI ചോദിക്കൂ' },
+  mr: { languageLabel: 'भाषा:', listen: 'ऐका', stop: 'थांबवा', openFeature: 'फीचर उघडा', thinking: 'विचार करत आहे आणि जिल्ह्याचा डेटा तपासत आहे...', launcherHint: '13 भाषा • बोला / AI ला विचारा' },
+  bn: { languageLabel: 'ভাষা:', listen: 'শুনুন', stop: 'থামান', openFeature: 'ফিচার খুলুন', thinking: 'চিন্তা করছে ও জেলার তথ্য দেখছে...', launcherHint: '13 ভাষা • বলুন / AI-কে জিজ্ঞাসা করুন' },
+  gu: { languageLabel: 'ભાષા:', listen: 'સાંભળો', stop: 'રોકો', openFeature: 'ફીચર ખોલો', thinking: 'વિચારી રહ્યું છે અને જિલ્લાની માહિતી તપાસે છે...', launcherHint: '13 ભાષાઓ • બોલો / AI ને પૂછો' },
+  pa: { languageLabel: 'ਭਾਸ਼ਾ:', listen: 'ਸੁਣੋ', stop: 'ਰੋਕੋ', openFeature: 'ਫੀਚਰ ਖੋਲ੍ਹੋ', thinking: 'ਸੋਚ ਰਿਹਾ ਹੈ ਅਤੇ ਜ਼ਿਲ੍ਹੇ ਦਾ ਡਾਟਾ ਦੇਖ ਰਿਹਾ ਹੈ...', launcherHint: '13 ਭਾਸ਼ਾਵਾਂ • ਬੋਲੋ / AI ਨੂੰ ਪੁੱਛੋ' },
+  or: { languageLabel: 'ଭାଷା:', listen: 'ଶୁଣନ୍ତୁ', stop: 'ବନ୍ଦ କରନ୍ତୁ', openFeature: 'ଫିଚର ଖୋଲନ୍ତୁ', thinking: 'ଚିନ୍ତା କରୁଛି ଓ ଜିଲ୍ଲା ତଥ୍ୟ ଦେଖୁଛି...', launcherHint: '13 ଭାଷା • କୁହନ୍ତୁ / AI ପଚାରନ୍ତୁ' },
+  as: { languageLabel: 'ভাষা:', listen: 'শুনক', stop: 'বন্ধ কৰক', openFeature: 'ফিচাৰ খোলক', thinking: 'চিন্তা কৰি আছে আৰু জিলাৰ তথ্য চাই আছে...', launcherHint: '13 ভাষা • কওক / AI সোধক' },
+  ur: { languageLabel: 'زبان:', listen: 'سنیں', stop: 'روکیں', openFeature: 'فیچر کھولیں', thinking: 'سوچ رہا ہے اور ضلع کا ڈیٹا چیک کر رہا ہے...', launcherHint: '13 زبانیں • بولیں / AI سے پوچھیں' }
+};
+
 const HIDDEN_ROUTES = ['/', '/roles', '/login', '/register', '/privacy-policy', '/terms'];
 
 const MultilingualVoiceAssistant: React.FC = () => {
@@ -380,6 +399,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
   if (!shouldShow) return null;
 
   const activeCopy = ASSISTANT_GREETINGS[language] || ASSISTANT_GREETINGS.en;
+  const activeUi = ASSISTANT_UI_LABELS[language] || ASSISTANT_UI_LABELS.en;
 
   const sendQuestion = async (rawQuery: string) => {
     const query = rawQuery.trim();
@@ -442,15 +462,55 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
         return;
       }
 
-      const replyText = data.reply;
-      const spoken = data?.spokenText || replyText;
+      let replyText = String(data.reply || '').trim();
+      let spoken = String(data?.spokenText || replyText).trim();
+      let quickReplies: string[] = Array.isArray(data?.quickReplies) ? data.quickReplies : [];
+
+      const needsClientTranslation = (val: string) => {
+        if (language === 'en' || !val) return false;
+        const latin = (val.match(/[A-Za-z]/g) || []).length;
+        const nonAscii = (val.match(/[^\x00-\x7F]/g) || []).length;
+        return nonAscii === 0 || latin > nonAscii * 0.4;
+      };
+
+      const isLocal =
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+      if (
+        !isLocal &&
+        language !== 'en' &&
+        (needsClientTranslation(replyText) || quickReplies.some((q) => needsClientTranslation(String(q || ''))))
+      ) {
+        try {
+          const trRes = await fetch('/api/translate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              targetLanguage: language,
+              texts: [replyText, ...quickReplies]
+            })
+          });
+          if (trRes.ok) {
+            const trData = await trRes.json();
+            if (Array.isArray(trData?.translations) && trData.translations.length >= 1) {
+              replyText = trData.translations[0] || replyText;
+              spoken = replyText;
+              quickReplies = trData.translations.slice(1);
+            }
+          }
+        } catch {
+          // Keep original text if client translation fails
+        }
+      }
+
       const aiMsgId = `a_${Date.now()}`;
       const aiMsg: AssistantMessage = {
         id: aiMsgId,
         sender: 'assistant',
         text: replyText,
         spokenText: spoken,
-        quickReplies: Array.isArray(data?.quickReplies) ? data.quickReplies : [],
+        quickReplies,
         suggestedRoute: data?.suggestedRoute || '',
         language,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -490,7 +550,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
           </span>
           <div className="text-left leading-tight pr-1">
             <div className="text-xs font-extrabold">{activeCopy.title}</div>
-            <div className="text-[10px] text-emerald-100/90 font-semibold">13 Languages &bull; Speak / Ask AI</div>
+            <div className="text-[10px] text-emerald-100/90 font-semibold">{activeUi.launcherHint}</div>
           </div>
         </button>
       )}
@@ -546,7 +606,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
           <div className="bg-slate-800/80 px-4 py-2 border-b border-slate-700/80 flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 text-slate-300 font-semibold">
               <Globe className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>Language:</span>
+              <span>{activeUi.languageLabel}</span>
             </div>
             <select
               value={language}
@@ -602,11 +662,11 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
                       >
                         {speakingId === m.id ? (
                           <span key="stop-lbl" className="inline-flex items-center gap-1">
-                            <Square className="w-2.5 h-2.5 fill-current" /> <span>Stop</span>
+                            <Square className="w-2.5 h-2.5 fill-current" /> <span>{activeUi.stop}</span>
                           </span>
                         ) : (
                           <span key="listen-lbl" className="inline-flex items-center gap-1">
-                            <Volume2 className="w-3 h-3" /> <span>Listen</span>
+                            <Volume2 className="w-3 h-3" /> <span>{activeUi.listen}</span>
                           </span>
                         )}
                       </button>
@@ -625,7 +685,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
                       }}
                       className="mt-2 inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-2.5 py-1 rounded-xl text-[11px] transition cursor-pointer"
                     >
-                      <span>Open Feature</span>
+                      <span>{activeUi.openFeature}</span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   )}
@@ -654,7 +714,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
             {loading && (
               <div className="flex justify-start">
                 <div className="bg-slate-800 border border-slate-700 rounded-2xl px-3.5 py-2 text-xs text-emerald-300 font-semibold animate-pulse">
-                  Thinking &amp; checking live district data...
+                  {activeUi.thinking}
                 </div>
               </div>
             )}

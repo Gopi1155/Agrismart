@@ -404,7 +404,7 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
             <p className="text-xs text-[#64748B] mt-1">{syncCopy.noFakeNote}</p>
             {liveMandiInfo && liveMandiInfo.modalPrice > 0 && (
               <p className="text-[11px] font-bold text-emerald-700 mt-1">
-                Live District Mandi Reference ({liveMandiInfo.market}): {liveMandiInfo.crop} — ₹{liveMandiInfo.modalPrice}/qtl
+                {syncCopy.liveMandiPrefix} ({liveMandiInfo.market}): {liveMandiInfo.crop} — ₹{liveMandiInfo.modalPrice}/qtl
               </p>
             )}
           </div>
