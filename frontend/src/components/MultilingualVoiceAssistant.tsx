@@ -247,10 +247,9 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
     unlockAudioForPlayback();
     setSpeakingId(msgId);
 
-    // Use real multilingual audio stream from backend for Indian languages so Telugu, Hindi, Tamil, etc.
-    // always speak clearly even when local OS voices are missing on desktop/mobile browsers.
-    const useServerAudio = langCode !== 'or' && langCode !== 'as';
-    if (useServerAudio) {
+    // Use real multilingual audio stream from backend across all 13 Indian languages so
+    // selected language always speaks cleanly even when local OS voices are missing.
+    {
       const controller = new AbortController();
       ttsAbortRef.current = controller;
       try {

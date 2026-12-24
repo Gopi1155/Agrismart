@@ -1327,7 +1327,7 @@ User's Spoken/Typed Question:
 CRITICAL RULES:
 1. Write "reply", "spokenText", and all "quickReplies" STRICTLY in **${targetLanguageName}** native script ONLY, EVEN IF the user typed or spoke their question in English or Romanized text. Do NOT respond in English unless target language is English.
 2. Keep "reply" practical, clear, and concise (2-5 short sentences or bullet points) so it is easy to read AND easy to listen to aloud.
-3. "spokenText" must be clean plain-text speech (no markdown asterisks, hashtags, or emojis) ready for Text-to-Speech in ${targetLanguageName}.
+3. CRITICAL FOR "spokenText": When target language is NOT English, write 100% of "spokenText" in pure ${targetLanguageName} script ONLY with ZERO English A-Z letters — transliterate brand names (like AgriSmart), district names, units (degrees Celsius, percent, kg, ml, quintal, rupees), and medicine names phonetically into ${targetLanguageName} script so Text-to-Speech never switches to English.
 4. Set "suggestedRoute" ONLY to one of: "", "/mandi-prices", "/disease-detection", "/predictive-analytics", "/product-scanner", "/crop-recommendation", "/fertilizers", "/equipment", "/services", "/sell-crop", "/consumer-market", "/aquaculture", "/my-requests".
 
 Respond with valid JSON ONLY:
@@ -1390,12 +1390,17 @@ Respond with valid JSON ONLY:
     // Ensure non-English requests ALWAYS reply in the selected Indian script even on fallback or English LLM drift
     if (needsNativeScriptTranslation(reply, langCode)) {
       const [trReply, ...trQuick] = await Promise.all([
-        translateTextViaGoogle(reply, langCode),
+        translateMixedTextToTarget(reply, langCode),
         ...quickReplies.map((q) => translateTextViaGoogle(String(q || ''), langCode))
       ]);
       reply = trReply;
       spokenText = trReply.replace(/[*#_`~>•]/g, ' ').replace(/\s+/g, ' ').trim();
       quickReplies = trQuick;
+    } else if (langCode !== 'en' && /[A-Za-z]{2,}/.test(spokenText)) {
+      spokenText = (await translateMixedTextToTarget(spokenText, langCode))
+        .replace(/[*#_`~>•]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     }
 
     return res.json({
@@ -1419,7 +1424,64 @@ const needsNativeScriptTranslation = (text, langCode) => {
   if (!clean || !langCode || langCode === 'en') return false;
   const latinCount = (clean.match(/[A-Za-z]/g) || []).length;
   const nonAsciiCount = (clean.match(/[^\x00-\x7F]/g) || []).length;
-  return nonAsciiCount === 0 || latinCount > nonAsciiCount * 1.4;
+  return nonAsciiCount === 0 || latinCount > nonAsciiCount * 0.4;
+};
+
+const translateMixedTextToTarget = async (rawText, langCode) => {
+  let text = String(rawText || '').trim();
+  if (!text || langCode === 'en') return text;
+
+  text = text
+    .replace(/°\s*C\b/gi, ' degrees Celsius')
+    .replace(/\bkm\/h\b/gi, ' km per hour')
+    .replace(/\/qtl\b/gi, ' per quintal');
+
+  if (needsNativeScriptTranslation(text, langCode)) {
+    text = await translateTextViaGoogle(text, langCode);
+  }
+
+  const latinSpans = Array.from(new Set(text.match(/[A-Za-z]{2,}(?:[\s/-]+[A-Za-z]{2,})*/g) || [])).slice(0, 6);
+  if (latinSpans.length > 0) {
+    const translatedSpans = await Promise.all(
+      latinSpans.map(async (span) => [span, await translateTextViaGoogle(span, langCode)])
+    );
+    for (const [orig, tr] of translatedSpans) {
+      if (tr && tr !== orig) {
+        text = text.split(orig).join(tr);
+      }
+    }
+  }
+  return text;
+};
+
+const mapScriptForTts = (text, langCode) => {
+  if (langCode === 'or') {
+    const odiaSpecial = {
+      0x0B5C: 'ड़',
+      0x0B5D: 'ढ़',
+      0x0B5F: 'य',
+      0x0B71: 'व'
+    };
+    let devanagari = '';
+    for (const ch of text) {
+      const cp = ch.codePointAt(0);
+      if (odiaSpecial[cp]) {
+        devanagari += odiaSpecial[cp];
+      } else if (cp >= 0x0B00 && cp <= 0x0B7F) {
+        devanagari += String.fromCodePoint(cp - 0x0B00 + 0x0900);
+      } else {
+        devanagari += ch;
+      }
+    }
+    return { ttsLang: 'hi', ttsText: devanagari };
+  }
+  if (langCode === 'as') {
+    return {
+      ttsLang: 'bn',
+      ttsText: text.replace(/\u09F0/g, 'র').replace(/\u09F1/g, 'ব')
+    };
+  }
+  return { ttsLang: langCode, ttsText: text };
 };
 
 const translateTextViaGoogle = async (text, targetLang) => {
@@ -1463,7 +1525,7 @@ const splitTtsChunks = (text, maxLen = 175) => {
   return chunks.filter(Boolean);
 };
 
-const TTS_SUPPORTED_CODES = new Set(['en', 'te', 'hi', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'ur']);
+const TTS_SUPPORTED_CODES = new Set(['en', 'te', 'hi', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ur']);
 
 // @desc    Multilingual Text-to-Speech audio stream for Voice Assistant
 // @route   GET / POST /api/ai/tts
@@ -1481,12 +1543,10 @@ exports.synthesizeSpeech = async (req, res) => {
       });
     }
 
-    let speechInput = String(rawText || '').slice(0, 800);
-    if (needsNativeScriptTranslation(speechInput, langCode)) {
-      speechInput = await translateTextViaGoogle(speechInput, langCode);
-    }
+    const preparedInput = await translateMixedTextToTarget(String(rawText || '').slice(0, 800), langCode);
+    const { ttsLang, ttsText } = mapScriptForTts(preparedInput, langCode);
 
-    const chunks = splitTtsChunks(speechInput);
+    const chunks = splitTtsChunks(ttsText);
     if (chunks.length === 0) {
       return res.status(400).json({ success: false, message: 'Text is required for speech synthesis.' });
     }
@@ -1497,7 +1557,7 @@ exports.synthesizeSpeech = async (req, res) => {
       for (const clientName of ['tw-ob', 'gtx']) {
         try {
           const ttsResp = await axios.get('https://translate.google.com/translate_tts', {
-            params: { ie: 'UTF-8', client: clientName, tl: langCode, q: chunk },
+            params: { ie: 'UTF-8', client: clientName, tl: ttsLang, q: chunk },
             headers: { 'User-Agent': 'Mozilla/5.0' },
             responseType: 'arraybuffer',
             timeout: 5000
