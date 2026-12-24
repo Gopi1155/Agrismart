@@ -143,6 +143,7 @@ const MultilingualVoiceAssistant: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
+  const playbackSessionRef = useRef(0);
 
   const shouldShow =
     isAuthenticated &&
@@ -169,7 +170,10 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
       const p = audio.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
-          audio.pause();
+          // Only pause if real audio hasn't already replaced the silent unlock URI
+          if (audio.src === SILENT_WAV_DATA_URI) {
+            audio.pause();
+          }
           audio.muted = false;
         }).catch(() => {
           audio.muted = false;
@@ -181,6 +185,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
   };
 
   const stopSpeaking = () => {
+    playbackSessionRef.current += 1;
     if (ttsAbortRef.current) {
       ttsAbortRef.current.abort();
       ttsAbortRef.current = null;
@@ -190,7 +195,8 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
         audioRef.current.onended = null;
         audioRef.current.onerror = null;
         audioRef.current.pause();
-        audioRef.current.currentTime = 0;
+        audioRef.current.removeAttribute('src');
+        audioRef.current.load();
       } catch {
         // Ignore audio stop errors.
       }
@@ -201,6 +207,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
+        window.speechSynthesis.pause();
         window.speechSynthesis.cancel();
       } catch {
         // Ignore TTS cancel errors.
@@ -209,26 +216,42 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
     setSpeakingId(null);
   };
 
-  const speakWithBrowserVoice = (msgId: string, clean: string, langCode: LanguageCode) => {
+  const speakWithBrowserVoice = (msgId: string, clean: string, langCode: LanguageCode, sessionId: number) => {
+    if (playbackSessionRef.current !== sessionId) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       setSpeakingId(null);
       return;
     }
     try {
-      const utterance = new SpeechSynthesisUtterance(clean);
       const targetLocale = TTS_LOCALE_MAP[langCode] || 'en-IN';
-      utterance.lang = targetLocale;
       const voices = window.speechSynthesis.getVoices();
       const matchedVoice =
         voices.find((v) => v.lang.toLowerCase() === targetLocale.toLowerCase()) ||
         voices.find((v) => v.lang.toLowerCase().startsWith(`${langCode.toLowerCase()}-`)) ||
         (langCode === 'en' ? voices.find((v) => v.lang.toLowerCase().startsWith('en')) : undefined);
+
+      // Avoid hanging in "Stop" state when the OS has no matching voice for a regional script
+      if (langCode !== 'en' && !matchedVoice) {
+        setSpeakingId((prev) => (prev === msgId ? null : prev));
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.lang = targetLocale;
       if (matchedVoice) {
         utterance.voice = matchedVoice;
       }
       utterance.rate = 0.98;
-      utterance.onend = () => setSpeakingId((prev) => (prev === msgId ? null : prev));
-      utterance.onerror = () => setSpeakingId((prev) => (prev === msgId ? null : prev));
+      utterance.onend = () => {
+        if (playbackSessionRef.current === sessionId) {
+          setSpeakingId((prev) => (prev === msgId ? null : prev));
+        }
+      };
+      utterance.onerror = () => {
+        if (playbackSessionRef.current === sessionId) {
+          setSpeakingId((prev) => (prev === msgId ? null : prev));
+        }
+      };
       setSpeakingId(msgId);
       window.speechSynthesis.speak(utterance);
     } catch {
@@ -244,10 +267,11 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
     if (!clean) return;
 
     stopSpeaking();
+    const sessionId = playbackSessionRef.current;
     unlockAudioForPlayback();
     setSpeakingId(msgId);
 
-    // Use real multilingual audio stream from backend across all 13 Indian languages so
+    // Use real multilingual audio stream across all 13 Indian languages so
     // selected language always speaks cleanly even when local OS voices are missing.
     {
       const controller = new AbortController();
@@ -263,7 +287,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
           body: JSON.stringify({ text: clean, language: langCode }),
           signal: controller.signal
         });
-        if (!res.ok && !isLocal) {
+        if (!res.ok && !isLocal && playbackSessionRef.current === sessionId) {
           res = await fetchBinaryWithRetry('/api/ai/tts', {
             method: 'POST',
             headers: getAuthHeaders(),
@@ -271,37 +295,39 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
             signal: controller.signal
           });
         }
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || playbackSessionRef.current !== sessionId) return;
 
         const contentType = res.headers.get('content-type') || '';
         if (res.ok && contentType.includes('audio')) {
           const blob = await res.blob();
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || playbackSessionRef.current !== sessionId) return;
           const objectUrl = URL.createObjectURL(blob);
           audioUrlRef.current = objectUrl;
           const audio = getOrCreateAudio();
           audio.muted = false;
           audio.src = objectUrl;
           audio.onended = () => {
-            setSpeakingId((prev) => (prev === msgId ? null : prev));
+            if (playbackSessionRef.current === sessionId) {
+              setSpeakingId((prev) => (prev === msgId ? null : prev));
+            }
             if (audioUrlRef.current === objectUrl) {
               URL.revokeObjectURL(objectUrl);
               audioUrlRef.current = null;
             }
           };
           audio.onerror = () => {
-            setSpeakingId((prev) => (prev === msgId ? null : prev));
-            speakWithBrowserVoice(msgId, clean, langCode);
+            if (playbackSessionRef.current !== sessionId) return;
+            speakWithBrowserVoice(msgId, clean, langCode, sessionId);
           };
           await audio.play();
           return;
         }
       } catch (err: any) {
-        if (err?.name === 'AbortError') return;
+        if (err?.name === 'AbortError' || playbackSessionRef.current !== sessionId) return;
       }
     }
 
-    speakWithBrowserVoice(msgId, clean, langCode);
+    speakWithBrowserVoice(msgId, clean, langCode, sessionId);
   };
 
   // Seed & refresh localized welcome message whenever language changes
@@ -560,21 +586,28 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
                       </span>
                       <button
                         type="button"
-                        onClick={() =>
-                          speakingId === m.id
-                            ? stopSpeaking()
-                            : speakText(m.id, language !== m.language ? m.text : (m.spokenText || m.text), language)
-                        }
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (speakingId === m.id) {
+                            stopSpeaking();
+                          } else {
+                            void speakText(
+                              m.id,
+                              language !== m.language ? m.text : (m.spokenText || m.text),
+                              language
+                            );
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 cursor-pointer"
                       >
                         {speakingId === m.id ? (
-                          <>
-                            <Square className="w-2.5 h-2.5 fill-current" /> Stop
-                          </>
+                          <span key="stop-lbl" className="inline-flex items-center gap-1">
+                            <Square className="w-2.5 h-2.5 fill-current" /> <span>Stop</span>
+                          </span>
                         ) : (
-                          <>
-                            <Volume2 className="w-3 h-3" /> Listen
-                          </>
+                          <span key="listen-lbl" className="inline-flex items-center gap-1">
+                            <Volume2 className="w-3 h-3" /> <span>Listen</span>
+                          </span>
                         )}
                       </button>
                     </div>
