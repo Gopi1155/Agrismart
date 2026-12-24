@@ -108,7 +108,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const preparedText = await translateMixedTextToTarget(String(rawText || '').slice(0, 800), langCode);
+    const preparedText = await translateMixedTextToTarget(String(rawText || '').slice(0, 800), langCode, { forSpeech: true });
     const { ttsLang, ttsText } = mapScriptForTts(preparedText, langCode);
 
     const chunks = splitTtsChunks(ttsText);

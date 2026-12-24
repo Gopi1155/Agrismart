@@ -1487,18 +1487,58 @@ const mapScriptForTts = (text, langCode) => {
 const translateTextViaGoogle = async (text, targetLang) => {
   const clean = String(text || '').trim();
   if (!clean || !targetLang || targetLang === 'en') return clean;
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
   try {
     const resp = await axios.get('https://translate.googleapis.com/translate_a/single', {
       params: { client: 'gtx', sl: 'auto', tl: targetLang, dt: 't', q: clean },
-      timeout: 2500
+      headers: { 'User-Agent': ua },
+      timeout: 4500
     });
     const parts = Array.isArray(resp.data?.[0]) ? resp.data[0] : null;
-    if (!parts) return clean;
-    const translated = parts.map((seg) => (Array.isArray(seg) ? seg[0] || '' : '')).join('').trim();
-    return translated || clean;
+    if (parts) {
+      const translated = parts.map((seg) => (Array.isArray(seg) ? seg[0] || '' : '')).join('').trim();
+      if (translated && translated.toLowerCase() !== clean.toLowerCase()) return translated;
+    }
   } catch {
-    return clean;
+    // Try secondary endpoint
   }
+
+  try {
+    const resp = await axios.get('https://clients5.google.com/translate_a/t', {
+      params: { client: 'dict-chrome-ex', sl: 'auto', tl: targetLang, q: clean },
+      headers: { 'User-Agent': ua },
+      timeout: 4500
+    });
+    const translated = Array.isArray(resp.data?.[0])
+      ? String(resp.data[0][0] || '').trim()
+      : Array.isArray(resp.data)
+        ? String(resp.data[0] || '').trim()
+        : '';
+    if (translated && translated.toLowerCase() !== clean.toLowerCase()) return translated;
+  } catch {
+    // Try tertiary endpoint
+  }
+
+  try {
+    const resp = await axios.get('https://api.mymemory.translated.net/get', {
+      params: { q: clean.slice(0, 480), langpair: `en|${targetLang}` },
+      headers: { 'User-Agent': ua },
+      timeout: 5000
+    });
+    const translated = String(resp.data?.responseData?.translatedText || '').trim();
+    if (
+      translated &&
+      !/MYMEMORY WARNING/i.test(translated) &&
+      translated.toLowerCase() !== clean.toLowerCase()
+    ) {
+      return translated;
+    }
+  } catch {
+    // Return original if all fallbacks fail
+  }
+
+  return clean;
 };
 
 const splitTtsChunks = (text, maxLen = 175) => {
