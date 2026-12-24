@@ -226,7 +226,6 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
-        window.speechSynthesis.pause();
         window.speechSynthesis.cancel();
       } catch {
         // Ignore TTS cancel errors.
@@ -541,8 +540,9 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
       {!isOpen && (
         <button
           type="button"
+          translate="no"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-5 right-5 z-40 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white font-black px-4 py-3 rounded-full shadow-2xl border border-emerald-300/40 flex items-center gap-2.5 transition transform hover:scale-105 cursor-pointer"
+          className="notranslate fixed bottom-5 right-5 z-40 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white font-black px-4 py-3 rounded-full shadow-2xl border border-emerald-300/40 flex items-center gap-2.5 transition transform hover:scale-105 cursor-pointer"
           title={activeCopy.title}
         >
           <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
@@ -557,7 +557,10 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
 
       {/* Assistant Drawer Modal */}
       {isOpen && (
-        <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[420px] max-h-[82vh] bg-slate-900 text-slate-100 border border-emerald-500/40 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+        <div
+          translate="no"
+          className="notranslate fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[420px] max-h-[82vh] bg-slate-900 text-slate-100 border border-emerald-500/40 rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        >
           {/* Header */}
           <div className="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 px-4 py-3.5 border-b border-emerald-500/30 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -644,32 +647,41 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
                       <span className="flex items-center gap-1">
                         <Sparkles className="w-3 h-3" /> AgriSmart AI
                       </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (speakingId === m.id) {
+                      {speakingId === m.id ? (
+                        <button
+                          key={`stop-${m.id}`}
+                          type="button"
+                          translate="no"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
                             stopSpeaking();
-                          } else {
+                          }}
+                          className="notranslate inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 cursor-pointer"
+                        >
+                          <Square className="w-2.5 h-2.5 fill-current" />
+                          <span>{activeUi.stop}</span>
+                        </button>
+                      ) : (
+                        <button
+                          key={`listen-${m.id}`}
+                          type="button"
+                          translate="no"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
                             void speakText(
                               m.id,
                               language !== m.language ? m.text : (m.spokenText || m.text),
                               language
                             );
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 cursor-pointer"
-                      >
-                        {speakingId === m.id ? (
-                          <span key="stop-lbl" className="inline-flex items-center gap-1">
-                            <Square className="w-2.5 h-2.5 fill-current" /> <span>{activeUi.stop}</span>
-                          </span>
-                        ) : (
-                          <span key="listen-lbl" className="inline-flex items-center gap-1">
-                            <Volume2 className="w-3 h-3" /> <span>{activeUi.listen}</span>
-                          </span>
-                        )}
-                      </button>
+                          }}
+                          className="notranslate inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 cursor-pointer"
+                        >
+                          <Volume2 className="w-3 h-3" />
+                          <span>{activeUi.listen}</span>
+                        </button>
+                      )}
                     </div>
                   )}
 
