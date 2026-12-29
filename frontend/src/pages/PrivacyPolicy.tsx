@@ -72,7 +72,7 @@ const PrivacyPolicy: React.FC = () => {
       });
 
     return () => controller.abort();
-  }, [selectedDistrict, selectedState]);
+  }, [selectedDistrict, selectedState, isAuthenticated]);
 
   const telHref = nodalOfficer?.phone
     ? `tel:${nodalOfficer.phone.replace(/[^0-9+]/g, '')}`
