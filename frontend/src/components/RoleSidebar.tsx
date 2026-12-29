@@ -180,7 +180,7 @@ const RoleSidebar: React.FC = () => {
         {!collapsed && !isMobile && (
           <div className="flex items-center justify-between px-2.5 pb-2 mb-1 border-b border-[#E4EDE4]">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#5F7265]">
-              {activeRole.replace(/_/g, ' ')}
+              {t(activeRole === 'AQUACULTURE_PROVIDER' ? 'aquaculture' : activeRole.toLowerCase()) || activeRole.replace(/_/g, ' ')}
             </span>
             <button
               type="button"

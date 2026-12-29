@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
+import { useLanguage, LanguageCode } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
+import { translateTextsClient } from '../utils/clientTranslate';
 import { getAllStates, getDistrictsForState } from '../utils/indiaTerritories';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import DistrictSupportWidget from '../components/DistrictSupportWidget';
@@ -25,13 +26,42 @@ import {
   ScanLine
 } from 'lucide-react';
 
+const WEATHER_UI: Record<
+  LanguageCode,
+  {
+    gpsBtn: string;
+    locating: string;
+    live: string;
+    humidity: string;
+    wind: string;
+    fieldAdvisory: string;
+    loadingTelemetry: string;
+  }
+> = {
+  en: { gpsBtn: '📍 My GPS Weather', locating: 'Locating...', live: 'Live', humidity: 'Humidity', wind: 'Wind', fieldAdvisory: 'Field Advisory', loadingTelemetry: 'Loading live telemetry' },
+  te: { gpsBtn: '📍 నా GPS వాతావరణం', locating: 'గుర్తిస్తోంది...', live: 'ప్రత్యక్షం', humidity: 'తేమ', wind: 'గాలి', fieldAdvisory: 'పొలం సూచన', loadingTelemetry: 'ప్రత్యక్ష వాతావరణం లోడ్ అవుతోంది' },
+  hi: { gpsBtn: '📍 मेरा GPS मौसम', locating: 'स्थान खोज रहा है...', live: 'लाइव', humidity: 'नमी', wind: 'हवा', fieldAdvisory: 'खेत सलाह', loadingTelemetry: 'लाइव मौसम लोड हो रहा है' },
+  ta: { gpsBtn: '📍 எனது GPS வானிலை', locating: 'கண்டறிகிறது...', live: 'நேரலை', humidity: 'ஈரப்பதம்', wind: 'காற்று', fieldAdvisory: 'வயல் ஆலோசனை', loadingTelemetry: 'நேரலை வானிலை ஏற்றப்படுகிறது' },
+  kn: { gpsBtn: '📍 ನನ್ನ GPS ಹವಾಮಾನ', locating: 'ಹುಡುಕುತ್ತಿದೆ...', live: 'ಲೈವ್', humidity: 'ತೇವಾಂಶ', wind: 'ಗಾಳಿ', fieldAdvisory: 'ಕ್ಷೇತ್ರ ಸಲಹೆ', loadingTelemetry: 'ಲೈವ್ ಮಾಹಿತಿ ಲೋಡ್ ಆಗುತ್ತಿದೆ' },
+  ml: { gpsBtn: '📍 എന്റെ GPS കാലാവസ്ഥ', locating: 'കണ്ടെത്തുന്നു...', live: 'ലൈവ്', humidity: 'ഈർപ്പം', wind: 'കാറ്റ്', fieldAdvisory: 'വയൽ ഉപദേശം', loadingTelemetry: 'തത്സമയ കാലാവസ്ഥ ലോഡ് ചെയ്യുന്നു' },
+  mr: { gpsBtn: '📍 माझे GPS हवामान', locating: 'शोधत आहे...', live: 'थेट', humidity: 'आर्द्रता', wind: 'वारा', fieldAdvisory: 'शेत सल्ला', loadingTelemetry: 'थेट हवामान लोड होत आहे' },
+  bn: { gpsBtn: '📍 আমার GPS আবহাওয়া', locating: 'খোঁজা হচ্ছে...', live: 'লাইভ', humidity: 'আর্দ্রতা', wind: 'বাতাস', fieldAdvisory: 'মাঠের পরামর্শ', loadingTelemetry: 'লাইভ আবহাওয়া লোড হচ্ছে' },
+  gu: { gpsBtn: '📍 મારું GPS હવામાન', locating: 'શોધી રહ્યું છે...', live: 'લાઇવ', humidity: 'ભેજ', wind: 'પવન', fieldAdvisory: 'ખેતર સલાહ', loadingTelemetry: 'લાઇવ હવામાન લોડ થઈ રહ્યું છે' },
+  pa: { gpsBtn: '📍 ਮੇਰਾ GPS ਮੌਸਮ', locating: 'ਲੱਭ ਰਿਹਾ ਹੈ...', live: 'ਲਾਈਵ', humidity: 'ਨਮੀ', wind: 'ਹਵਾ', fieldAdvisory: 'ਖੇਤ ਸਲਾਹ', loadingTelemetry: 'ਲਾਈਵ ਮੌਸਮ ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ' },
+  or: { gpsBtn: '📍 ମୋ GPS ପାଣିପାଗ', locating: 'ଖୋଜୁଛି...', live: 'ଲାଇଭ୍', humidity: 'ଆର୍ଦ୍ରତା', wind: 'ପବନ', fieldAdvisory: 'କ୍ଷେତ ପରାମର୍ଶ', loadingTelemetry: 'ଲାଇଭ୍ ପାଣିପାଗ ଲୋଡ୍ ହେଉଛି' },
+  as: { gpsBtn: '📍 মোৰ GPS বতৰ', locating: 'বিচাৰি আছে...', live: 'লাইভ', humidity: 'আৰ্দ্ৰতা', wind: 'বতাহ', fieldAdvisory: 'পথাৰৰ পৰামৰ্শ', loadingTelemetry: 'লাইভ বতৰ লোড হৈ আছে' },
+  ur: { gpsBtn: '📍 میرا GPS موسم', locating: 'تلاش جاری ہے...', live: 'لائیو', humidity: 'نمی', wind: 'ہوا', fieldAdvisory: 'کھیت مشورہ', loadingTelemetry: 'لائیو موسم لوڈ ہو رہا ہے' }
+};
+
 const FarmerDashboard: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
   const { requireLogin } = useLoginPrompt();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const wui = WEATHER_UI[language] || WEATHER_UI.en;
   const navigate = useNavigate();
 
   const [weather, setWeather] = useState<any>(null);
+  const [translatedWeather, setTranslatedWeather] = useState<{ condition: string; advisory: string; rainProbability: string } | null>(null);
   const [districtSupport, setDistrictSupport] = useState<any>(null);
 
   const [showCallModal, setShowCallModal] = useState(false);
@@ -76,6 +106,29 @@ const FarmerDashboard: React.FC = () => {
       setDistrictSupport(null);
     }
   }, [activeDistrict, activeState, isAuthenticated, user]);
+
+  useEffect(() => {
+    let active = true;
+    if (!weather || language === 'en') {
+      setTranslatedWeather(null);
+      return;
+    }
+    translateTextsClient(
+      [
+        String(weather.condition || ''),
+        String(weather.advisory || ''),
+        String(weather.rainProbability || '')
+      ],
+      language
+    ).then(([condition, advisory, rainProbability]) => {
+      if (active) {
+        setTranslatedWeather({ condition, advisory, rainProbability });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [weather, language]);
 
   const fetchWeather = async (dist: string, st?: string) => {
     try {
@@ -272,7 +325,7 @@ const FarmerDashboard: React.FC = () => {
                   disabled={gpsLoading}
                   className="bg-[#16A34A]/20 hover:bg-[#16A34A]/30 text-[#22C55E] border border-[#16A34A]/40 text-xs font-bold px-3 py-1.5 rounded-xl transition cursor-pointer disabled:opacity-50"
                 >
-                  {gpsLoading ? 'Locating...' : '📍 My GPS Weather'}
+                  {gpsLoading ? wui.locating : wui.gpsBtn}
                 </button>
               </div>
             )}
@@ -292,23 +345,23 @@ const FarmerDashboard: React.FC = () => {
                     <span className="text-3xl font-black text-[#F8FAFC] tracking-tight">{weather.temp}°C</span>
                     <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-[#22C55E] border border-emerald-500/30 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-ping"></span>
-                      Live {activeDistrict}
+                      {wui.live} {activeDistrict}
                     </span>
                   </div>
                   <div className="text-xs font-bold text-slate-200">
-                    {weather.condition}
+                    {translatedWeather?.condition || weather.condition}
                   </div>
                   <div className="text-[11px] text-[#94A3B8] font-semibold flex items-center space-x-2">
-                    <span>💧 Humidity: {weather.humidity}</span>
+                    <span>💧 {wui.humidity}: {weather.humidity}</span>
                     <span>•</span>
-                    <span>💨 Wind: {weather.windSpeed}</span>
+                    <span>💨 {wui.wind}: {weather.windSpeed}</span>
                   </div>
                 </div>
               </div>
             ) : (
               <div className="bg-[#1E293B]/60 border border-[#334155] rounded-2xl p-4 text-xs text-[#94A3B8] flex items-center space-x-2 shrink-0">
                 <CloudSun className="w-5 h-5 text-[#F59E0B] animate-spin" />
-                <span>Loading live telemetry for {activeDistrict}...</span>
+                <span>{wui.loadingTelemetry} ({activeDistrict})...</span>
               </div>
             )
           )}
@@ -329,12 +382,14 @@ const FarmerDashboard: React.FC = () => {
               <CloudSun className="w-6 h-6" />
             </div>
             <div>
-              <span className="font-extrabold text-[#101828] text-sm">{activeDistrict} Field Advisory: {weather.condition}</span>
-              <p className="text-[#64748B] text-[11px] mt-0.5">{weather.advisory}</p>
+              <span className="font-extrabold text-[#101828] text-sm">
+                {activeDistrict} {wui.fieldAdvisory}: {translatedWeather?.condition || weather.condition}
+              </span>
+              <p className="text-[#64748B] text-[11px] mt-0.5">{translatedWeather?.advisory || weather.advisory}</p>
             </div>
           </div>
           <div className="bg-emerald-50 text-[#16A34A] px-3 py-1.5 rounded-xl font-bold shrink-0 border border-emerald-200">
-            {weather.rainProbability}
+            {translatedWeather?.rainProbability || weather.rainProbability}
           </div>
         </div>
       )}

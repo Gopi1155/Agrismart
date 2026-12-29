@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getAuthHeaders } from '../utils/authFetch';
+import { translateTextsClient } from '../utils/clientTranslate';
 import { getFarmProfitStrings, REAL_SYNC_LABELS } from '../utils/farmProfitTranslations';
 import SpeechMicButton from './SpeechMicButton';
 
@@ -116,6 +117,23 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
   const [savedNotice, setSavedNotice] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [liveMandiInfo, setLiveMandiInfo] = useState<{ crop: string; modalPrice: number; market: string } | null>(null);
+  const [translatedMandi, setTranslatedMandi] = useState<{ crop: string; market: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!liveMandiInfo || language === 'en') {
+      setTranslatedMandi(null);
+      return;
+    }
+    translateTextsClient([liveMandiInfo.crop, liveMandiInfo.market], language).then(([crop, market]) => {
+      if (active) setTranslatedMandi({ crop, market });
+    });
+    return () => {
+      active = false;
+    };
+  }, [liveMandiInfo, language]);
+
+  const formatCropLabel = (name: string) => (name === 'My Crop' ? s.allCropPlans : name);
 
   useEffect(() => {
     if (!plans.some((p) => p.id === selectedPlanId) && selectedPlanId !== 'ALL') {
@@ -404,7 +422,7 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
             <p className="text-xs text-[#64748B] mt-1">{syncCopy.noFakeNote}</p>
             {liveMandiInfo && liveMandiInfo.modalPrice > 0 && (
               <p className="text-[11px] font-bold text-emerald-700 mt-1">
-                {syncCopy.liveMandiPrefix} ({liveMandiInfo.market}): {liveMandiInfo.crop} — ₹{liveMandiInfo.modalPrice}/qtl
+                {syncCopy.liveMandiPrefix} ({translatedMandi?.market || liveMandiInfo.market}): {translatedMandi?.crop || liveMandiInfo.crop} — ₹{liveMandiInfo.modalPrice}/qtl
               </p>
             )}
           </div>
@@ -425,7 +443,7 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
               className="text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer inline-flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>{s.addCropPlan}</span>
+              <span>{s.addCropPlan.replace(/^\+\s*/, '')}</span>
             </button>
             <button
               type="button"
@@ -491,7 +509,7 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
                 <option value="ALL">{s.allCropPlans}</option>
                 {plans.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.cropName} ({p.acres} ac)
+                    {formatCropLabel(p.cropName)} ({p.acres} ac)
                   </option>
                 ))}
               </select>
@@ -499,7 +517,7 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
 
             <div>
               <label className="block text-[11px] font-bold text-[#64748B] mb-1">
-                {s.acresLabel} ({activeEditPlan.cropName})
+                {s.acresLabel} ({formatCropLabel(activeEditPlan.cropName)})
               </label>
               <input
                 type="number"
@@ -662,7 +680,7 @@ const FarmerExpenseProfitDashboard: React.FC = () => {
                 <div key={p.id} className="space-y-1.5 border-b border-slate-100 pb-3 last:border-b-0 last:pb-0">
                   <div className="flex items-center justify-between text-xs font-extrabold text-[#101828]">
                     <span>
-                      {p.cropName} <span className="text-[#64748B] font-semibold">({p.acres} ac)</span>
+                      {formatCropLabel(p.cropName)} <span className="text-[#64748B] font-semibold">({p.acres} ac)</span>
                     </span>
                     <span className={profit >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}>
                       {formatINR(profit)}
