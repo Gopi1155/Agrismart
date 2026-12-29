@@ -1,4 +1,5 @@
 import { LanguageCode } from '../context/LanguageContext';
+import { getAuthHeaders } from './authFetch';
 
 const translationCache = new Map<string, string>();
 
@@ -39,7 +40,7 @@ export async function translateTextsClient(
   try {
     const res = await fetch('/api/translate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ targetLanguage: language, texts: pendingTexts })
     });
     if (!res.ok) return result;

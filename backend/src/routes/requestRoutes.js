@@ -10,10 +10,9 @@ const {
 } = require('../controllers/requestController');
 const { protect } = require('../middleware/auth');
 
-router.get('/available-crops', getAvailableFarmerProducts);
-
 router.use(protect);
 
+router.get('/available-crops', getAvailableFarmerProducts);
 router.post('/crop-view/:id', trackFarmerProductView);
 router.post('/', createRequest);
 router.get('/', getRequests);

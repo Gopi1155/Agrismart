@@ -1,4 +1,5 @@
 import { translateMixedTextToTarget } from './_translateHelpers.js';
+import { requireAuthenticatedUser } from './_authGuard.js';
 
 const TTS_SUPPORTED_CODES = new Set([
   'en',
@@ -85,6 +86,8 @@ export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
     return res.status(204).end();
   }
+
+  if (!(await requireAuthenticatedUser(req, res))) return;
 
   try {
     let bodyObj = req.body;

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getAuthHeaders } from '../utils/authFetch';
 import { getAllStates, getDistrictsForState } from '../utils/indiaTerritories';
 import BackButton from '../components/BackButton';
 import { ShieldCheck, Lock, FileText, Database, EyeOff, PhoneCall, Scale, CheckCircle2, MapPin } from 'lucide-react';
@@ -13,7 +14,7 @@ interface NodalOfficerInfo {
 }
 
 const PrivacyPolicy: React.FC = () => {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const allStates = getAllStates();
 
   const [selectedState, setSelectedState] = useState<string>(
@@ -32,6 +33,12 @@ const PrivacyPolicy: React.FC = () => {
   }, [user?.state, user?.district]);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setNodalOfficer(null);
+      setOfficerLoading(false);
+      return;
+    }
+
     const cleanDistrict = selectedDistrict.trim();
     if (!cleanDistrict) {
       setNodalOfficer(null);
@@ -43,7 +50,7 @@ const PrivacyPolicy: React.FC = () => {
 
     fetch(
       `/api/district-services/nodal-officer?district=${encodeURIComponent(cleanDistrict)}&state=${encodeURIComponent(selectedState)}`,
-      { signal: controller.signal }
+      { headers: getAuthHeaders(false), signal: controller.signal }
     )
       .then((res) => res.json())
       .then((data) => {
@@ -157,8 +164,9 @@ const PrivacyPolicy: React.FC = () => {
               <span>External Data &amp; AI Transparency</span>
             </h3>
             <ul className="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
-              <li>Weather advisories query OpenWeatherMap using district/GPS coordinates only when requested.</li>
-              <li>Crop recommendations &amp; leaf disease scans use Google Gemini AI (with rule-based fallback) and are advisory in nature.</li>
+              <li>Weather advisories query OpenWeatherMap using district/GPS coordinates only when authenticated and requested.</li>
+              <li>Crop recommendations, leaf disease scans, predictive analytics, fertilizer/product scans, and our 13-language voice assistant use Google Gemini AI (with rule-based fallback) and are advisory in nature.</li>
+              <li>All operational data, Mandi, Weather, Catalog, AI, and Nodal Officer APIs strictly require JWT login; Guest Visitor mode never exposes real-time records or contacts.</li>
               <li>Passwords are one-way hashed using bcrypt and never stored or returned in plaintext.</li>
             </ul>
           </div>
@@ -202,7 +210,15 @@ const PrivacyPolicy: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="text-xs text-emerald-950 space-y-1" aria-live="polite">
               <strong className="block text-sm">Questions or Data Removal Requests?</strong>
-              {officerLoading ? (
+              {!isAuthenticated ? (
+                <span>
+                  District Nodal Officer contact numbers are private.{' '}
+                  <Link to="/login" className="font-bold underline text-emerald-800 hover:text-emerald-950">
+                    Sign in
+                  </Link>{' '}
+                  to view the assigned District Nodal Officer for <strong>{selectedDistrict}</strong> or submit data removal requests.
+                </span>
+              ) : officerLoading ? (
                 <span>Checking assigned District Nodal Officer for {selectedDistrict}...</span>
               ) : nodalOfficer ? (
                 <span>

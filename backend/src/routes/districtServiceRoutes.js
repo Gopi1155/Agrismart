@@ -8,9 +8,8 @@ const {
 } = require('../controllers/districtServiceController');
 const { protect } = require('../middleware/auth');
 
-router.get('/nodal-officer', getDistrictNodalOfficer);
-
 router.use(protect);
+router.get('/nodal-officer', getDistrictNodalOfficer);
 router.get('/support', getDistrictSupport);
 router.get('/all', getAllDistrictServices);
 router.post('/send-message', sendDistrictSupportMessage);

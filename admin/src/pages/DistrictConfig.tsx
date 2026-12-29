@@ -47,7 +47,10 @@ const DistrictConfig: React.FC = () => {
 
   const fetchDistrictServices = async () => {
     try {
-      const res = await fetch('/api/district-services/all');
+      const token = await getValidAdminToken();
+      const res = await fetch('/api/district-services/all', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
       const text = await res.text();
       let data: any = {};
       try { data = text ? JSON.parse(text) : {}; } catch (e) {}

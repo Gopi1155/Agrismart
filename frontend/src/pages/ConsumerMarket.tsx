@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
+import { getAuthHeaders } from '../utils/authFetch';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
 import SpeechMicButton from '../components/SpeechMicButton';
@@ -33,7 +34,7 @@ const ConsumerMarket: React.FC = () => {
       setAvailableCrops([]);
       return;
     }
-    fetch('/api/requests/available-crops')
+    fetch('/api/requests/available-crops', { headers: getAuthHeaders(false) })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data)) {

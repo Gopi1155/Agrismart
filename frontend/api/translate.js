@@ -1,4 +1,5 @@
 import { translateMixedTextToTarget } from './_translateHelpers.js';
+import { requireAuthenticatedUser } from './_authGuard.js';
 
 const SUPPORTED_CODES = new Set([
   'en',
@@ -27,6 +28,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, message: 'Method not allowed' });
   }
+
+  if (!(await requireAuthenticatedUser(req, res))) return;
 
   try {
     let bodyObj = req.body;

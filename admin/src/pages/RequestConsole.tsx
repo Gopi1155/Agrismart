@@ -80,17 +80,23 @@ const RequestConsole: React.FC = () => {
       if (dataUsers.success) setAvailableProviders(dataUsers.data || []);
 
       // Fetch Equipment
-      const resEq = await fetch('/api/equipment');
+      const resEq = await fetch('/api/equipment', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
       const dataEq = await resEq.json();
       if (dataEq.success) setAvailableEquipment(dataEq.data || []);
 
       // Fetch Services
-      const resSrv = await fetch('/api/services');
+      const resSrv = await fetch('/api/services', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
       const dataSrv = await resSrv.json();
       if (dataSrv.success) setAvailableServices(dataSrv.data || []);
 
       // Fetch Products
-      const resProd = await fetch('/api/products');
+      const resProd = await fetch('/api/products', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
       const dataProd = await resProd.json();
       if (dataProd.success) setAvailableProducts(dataProd.data || []);
     } catch (e) {

@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, SUPPORTED_LANGUAGES, LanguageCode } from '../context/LanguageContext';
 import { fetchAuthWithRetry, fetchBinaryWithRetry, getAuthHeaders } from '../utils/authFetch';
+import { translateTextsClient } from '../utils/clientTranslate';
 import SpeechMicButton from './SpeechMicButton';
 
 interface AssistantMessage {
@@ -472,34 +473,15 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
         return nonAscii === 0 || latin > nonAscii * 0.4;
       };
 
-      const isLocal =
-        typeof window !== 'undefined' &&
-        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
       if (
-        !isLocal &&
         language !== 'en' &&
         (needsClientTranslation(replyText) || quickReplies.some((q) => needsClientTranslation(String(q || ''))))
       ) {
-        try {
-          const trRes = await fetch('/api/translate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              targetLanguage: language,
-              texts: [replyText, ...quickReplies]
-            })
-          });
-          if (trRes.ok) {
-            const trData = await trRes.json();
-            if (Array.isArray(trData?.translations) && trData.translations.length >= 1) {
-              replyText = trData.translations[0] || replyText;
-              spoken = replyText;
-              quickReplies = trData.translations.slice(1);
-            }
-          }
-        } catch {
-          // Keep original text if client translation fails
+        const translated = await translateTextsClient([replyText, ...quickReplies], language);
+        if (Array.isArray(translated) && translated.length >= 1) {
+          replyText = translated[0] || replyText;
+          spoken = replyText;
+          quickReplies = translated.slice(1);
         }
       }
 
