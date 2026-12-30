@@ -35,6 +35,8 @@ export interface User {
   rejectionReason?: string;
   whatsappNumber?: string;
   whatsappOptIn?: boolean;
+  whatsappServices?: string[];
+  dailyMandiSubscribed?: boolean;
   preferredLanguage?: string;
   avatarUrl?: string;
 }

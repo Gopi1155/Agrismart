@@ -60,9 +60,9 @@ const serviceProviderProfileSchema = new mongoose.Schema({
 // Delivery Partner Profile
 const deliveryPartnerProfileSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
-  vehicleType: { type: String, required: true }, // Tractor-trailer, Mini truck, Pickup, Bike
-  vehicleNumber: { type: String, required: true },
-  drivingLicenseNumber: { type: String, required: true },
+  vehicleType: { type: String, default: '' }, // Tractor-trailer, Mini truck, Pickup, Bike
+  vehicleNumber: { type: String, default: '' },
+  drivingLicenseNumber: { type: String, default: '' },
   operatingDistricts: [String],
   isAvailable: { type: Boolean, default: true },
   documents: [{

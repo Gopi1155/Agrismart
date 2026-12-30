@@ -60,6 +60,36 @@ const withDbTimeout = (promise, ms = 5000) => {
   return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeoutId));
 };
 
+const formatUserResponse = (user) => ({
+  id: user._id || user.id,
+  name: user.name,
+  phone: user.phone,
+  role: user.role,
+  state: user.state,
+  district: user.district,
+  mandal: user.mandal || '',
+  village: user.village || '',
+  address: user.address || '',
+  landArea: user.landArea || 0,
+  passbookNumber: user.passbookNumber || '',
+  shopName: user.shopName || '',
+  licenseNumber: user.licenseNumber || '',
+  businessName: user.businessName || '',
+  vehicleType: user.vehicleType || '',
+  vehicleNumber: user.vehicleNumber || '',
+  drivingLicenseNumber: user.drivingLicenseNumber || '',
+  verificationStatus: user.verificationStatus,
+  verificationDoc: user.verificationDoc,
+  avatarUrl: user.avatarUrl || '',
+  whatsappNumber: user.whatsappNumber || user.phone,
+  whatsappOptIn: user.whatsappOptIn !== false,
+  whatsappServices: Array.isArray(user.whatsappServices) ? user.whatsappServices : [],
+  dailyMandiSubscribed: Boolean(user.dailyMandiSubscribed),
+  isDistrictAdmin: Boolean(user.isDistrictAdmin),
+  managedDistrict: user.managedDistrict || user.district || '',
+  preferredLanguage: user.preferredLanguage || 'en'
+});
+
 const generateToken = (user) => {
   return jwt.sign(
     {
@@ -190,17 +220,23 @@ exports.register = async (req, res) => {
           preferredLanguage: preferredLanguage || 'en'
         }), 5000);
 
-        // Create role profile
-        if (role === 'FARMER') {
-          await withDbTimeout(FarmerProfile.create({ userId: user._id, landArea: Number(landArea) || 0, landDetails: landDetails || '', passbookNumber: passbookNumber || '' }), 500);
-        } else if (role === 'AGRI_SHOP') {
-          await withDbTimeout(AgriShopProfile.create({ userId: user._id, shopName: shopName || `${name} Agri Inputs`, ownerName: name, licenseNumber: licenseNumber || '', businessAddress: `${village}, ${mandal}, ${district}` }), 500);
-        } else if (role === 'EQUIPMENT_PROVIDER') {
-          await withDbTimeout(EquipmentProviderProfile.create({ userId: user._id, businessName: businessName || `${name} Equipment Rentals`, operatingDistricts: [district] }), 500);
-        } else if (role === 'SERVICE_PROVIDER') {
-          await withDbTimeout(ServiceProviderProfile.create({ userId: user._id, businessName: businessName || `${name} Agri Services`, operatingDistricts: [district] }), 500);
-        } else if (role === 'DELIVERY_PARTNER') {
-          await withDbTimeout(DeliveryPartnerProfile.create({ userId: user._id, vehicleType: vehicleType || '', vehicleNumber: vehicleNumber || '', drivingLicenseNumber: drivingLicenseNumber || '', operatingDistricts: [district] }), 500);
+        // Create secondary role profile safely (never discard an already-created User on profile warning)
+        if (user) {
+          try {
+            if (role === 'FARMER') {
+              await withDbTimeout(FarmerProfile.create({ userId: user._id, landArea: Number(landArea) || 0, landDetails: landDetails || '', passbookNumber: passbookNumber || '' }), 5000);
+            } else if (role === 'AGRI_SHOP') {
+              await withDbTimeout(AgriShopProfile.create({ userId: user._id, shopName: shopName || `${name} Agri Inputs`, ownerName: name, licenseNumber: licenseNumber || '', businessAddress: `${village}, ${mandal}, ${district}` }), 5000);
+            } else if (role === 'EQUIPMENT_PROVIDER') {
+              await withDbTimeout(EquipmentProviderProfile.create({ userId: user._id, businessName: businessName || `${name} Equipment Rentals`, operatingDistricts: [district] }), 5000);
+            } else if (role === 'SERVICE_PROVIDER') {
+              await withDbTimeout(ServiceProviderProfile.create({ userId: user._id, businessName: businessName || `${name} Agri Services`, operatingDistricts: [district] }), 5000);
+            } else if (role === 'DELIVERY_PARTNER') {
+              await withDbTimeout(DeliveryPartnerProfile.create({ userId: user._id, vehicleType: vehicleType || '', vehicleNumber: vehicleNumber || '', drivingLicenseNumber: drivingLicenseNumber || '', operatingDistricts: [district] }), 5000);
+            }
+          } catch (profileErr) {
+            console.warn(`⚠️ Role profile creation warning for ${role} (${profileErr.message})`);
+          }
         }
       } catch (dbErr) {
         console.warn(`⚠️ MongoDB write error/timeout (${dbErr.message}). Using memoryStore fallback.`);
@@ -283,32 +319,7 @@ exports.register = async (req, res) => {
             errorDetail: whatsappWelcome.errorDetail || null
           }
         : null,
-      user: {
-        id: user._id,
-        name: user.name,
-        phone: user.phone,
-        role: user.role,
-        state: user.state,
-        district: user.district,
-        mandal: user.mandal,
-        village: user.village,
-        landArea: user.landArea,
-        passbookNumber: user.passbookNumber,
-        shopName: user.shopName,
-        licenseNumber: user.licenseNumber,
-        businessName: user.businessName,
-        vehicleType: user.vehicleType,
-        vehicleNumber: user.vehicleNumber,
-        drivingLicenseNumber: user.drivingLicenseNumber,
-        verificationStatus: user.verificationStatus,
-        verificationDoc: user.verificationDoc,
-        avatarUrl: user.avatarUrl || '',
-        whatsappNumber: user.whatsappNumber || user.phone,
-        whatsappOptIn: user.whatsappOptIn !== false,
-        isDistrictAdmin: Boolean(user.isDistrictAdmin),
-        managedDistrict: user.managedDistrict || user.district || '',
-        preferredLanguage: user.preferredLanguage || 'en'
-      }
+      user: formatUserResponse(user)
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -443,33 +454,7 @@ exports.login = async (req, res) => {
     return res.json({
       success: true,
       token,
-      user: {
-        id: user._id || user.id,
-        name: user.name,
-        phone: user.phone,
-        role: user.role,
-        state: user.state,
-        district: user.district,
-        mandal: user.mandal || '',
-        village: user.village || '',
-        address: user.address || '',
-        landArea: user.landArea || 0,
-        passbookNumber: user.passbookNumber || '',
-        shopName: user.shopName || '',
-        licenseNumber: user.licenseNumber || '',
-        businessName: user.businessName || '',
-        vehicleType: user.vehicleType || '',
-        vehicleNumber: user.vehicleNumber || '',
-        drivingLicenseNumber: user.drivingLicenseNumber || '',
-        verificationStatus: user.verificationStatus,
-        verificationDoc: user.verificationDoc,
-        avatarUrl: user.avatarUrl || '',
-        whatsappNumber: user.whatsappNumber || user.phone,
-        whatsappOptIn: user.whatsappOptIn !== false,
-        isDistrictAdmin: Boolean(user.isDistrictAdmin),
-        managedDistrict: user.managedDistrict || user.district || '',
-        preferredLanguage: user.preferredLanguage || 'en'
-      }
+      user: formatUserResponse(user)
     });
   } catch (error) {
     console.error('Login error:', error);

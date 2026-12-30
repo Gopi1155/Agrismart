@@ -97,6 +97,7 @@ const Register: React.FC = () => {
   const [businessName, setBusinessName] = useState('');
   const [vehicleType, setVehicleType] = useState('Pickup Truck');
   const [vehicleNumber, setVehicleNumber] = useState('');
+  const [drivingLicenseNumber, setDrivingLicenseNumber] = useState('');
 
   // Document Upload State
   const [docFile, setDocFile] = useState<File | null>(null);
@@ -243,6 +244,16 @@ const Register: React.FC = () => {
       return;
     }
 
+    if (role === 'FARMER' && (!landArea || Number(landArea) <= 0)) {
+      setError('Please enter a valid Land Area in Acres (greater than 0).');
+      return;
+    }
+
+    if (role === 'DELIVERY_PARTNER' && (!vehicleNumber.trim() || !drivingLicenseNumber.trim())) {
+      setError('Please enter both your Vehicle Registration Number and Driving License Number.');
+      return;
+    }
+
     if (role !== 'CONSUMER' && !docFileName) {
       setError('Please upload your verification document / license to complete registration.');
       return;
@@ -300,6 +311,7 @@ const Register: React.FC = () => {
         businessName,
         vehicleType,
         vehicleNumber,
+        drivingLicenseNumber,
         verificationDoc: uploadedDocName,
         avatarUrl
       };
@@ -649,8 +661,11 @@ const Register: React.FC = () => {
                   <input
                     type="number"
                     step="0.1"
+                    min="0.1"
+                    required
                     value={landArea}
                     onChange={e => setLandArea(e.target.value)}
+                    placeholder="e.g. 2.5"
                     className={glassInputCls}
                   />
                 </div>
@@ -736,7 +751,7 @@ const Register: React.FC = () => {
           {role === 'DELIVERY_PARTNER' && (
             <div className="bg-slate-950/25 backdrop-blur-sm p-4 rounded-2xl border border-emerald-300/35 space-y-3">
               <h4 className="text-xs font-bold text-emerald-200 uppercase">🚚 Transport & Vehicle Details</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-100 mb-1">Vehicle Type *</label>
                   <select
@@ -758,6 +773,17 @@ const Register: React.FC = () => {
                     value={vehicleNumber}
                     onChange={e => setVehicleNumber(e.target.value)}
                     placeholder="e.g. AP 07 TA 4567"
+                    className={glassInputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-100 mb-1">Driving License Number *</label>
+                  <input
+                    type="text"
+                    required
+                    value={drivingLicenseNumber}
+                    onChange={e => setDrivingLicenseNumber(e.target.value)}
+                    placeholder="e.g. AP07 20210045678"
                     className={glassInputCls}
                   />
                 </div>
