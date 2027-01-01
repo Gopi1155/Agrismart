@@ -49,7 +49,8 @@ let memoryStore = {
   locations: [],
   cropListings: [],
   auditLogs: [],
-  whatsappLogs: []
+  whatsappLogs: [],
+  cropHealthMonitors: []
 };
 
 let currentConnectedUri = null;

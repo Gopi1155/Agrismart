@@ -11,6 +11,10 @@ import { getPredictiveDiseaseStrings } from '../utils/predictiveDiseaseTranslati
 import { useSpeechInput, SpeechInputErrorCode, SpeechMergeMode } from '../utils/useSpeechInput';
 import { Product } from '../types';
 import BackButton from '../components/BackButton';
+import CropHealthMonitorPanel, {
+  CropHealthMonitorItem,
+  CropHealthSummary
+} from '../components/CropHealthMonitorPanel';
 import {
   Bug,
   Upload,
@@ -25,6 +29,9 @@ import {
   X,
   Camera,
   TrendingUp,
+  TrendingDown,
+  Minus,
+  HeartPulse,
   CloudSun,
   ShieldAlert,
   CalendarClock,
@@ -71,7 +78,7 @@ interface DiseaseDetectionProps {
 }
 
 const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disease' }) => {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { addToCart } = useCart();
   const { requireLogin } = useLoginPrompt();
   const { language } = useLanguage();
@@ -101,6 +108,18 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [creatingExpertReq, setCreatingExpertReq] = useState(false);
+
+  // Continuous Crop-Health Monitoring & Progression state
+  const scanFormRef = useRef<HTMLDivElement | null>(null);
+  const [monitors, setMonitors] = useState<CropHealthMonitorItem[]>([]);
+  const [healthSummary, setHealthSummary] = useState<CropHealthSummary | null>(null);
+  const [loadingMonitors, setLoadingMonitors] = useState(false);
+  const [trackPlotEnabled, setTrackPlotEnabled] = useState(true);
+  const [plotName, setPlotName] = useState('');
+  const [followUpMonitor, setFollowUpMonitor] = useState<CropHealthMonitorItem | null>(null);
+  const [treatmentApplied, setTreatmentApplied] = useState('');
+  const [savingCheckIn, setSavingCheckIn] = useState(false);
+  const [checkInSavedMsg, setCheckInSavedMsg] = useState<string | null>(null);
 
   // Tab 2: Predictive Analytics state
   const allStates = getAllStates();
@@ -215,18 +234,163 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
     };
   }, []);
 
-  // Translate fallback engine output or weather telemetry only when non-English fallback runs
+  const fetchCropHealthMonitors = async () => {
+    if (!isAuthenticated) {
+      setMonitors([]);
+      setHealthSummary(null);
+      return;
+    }
+    setLoadingMonitors(true);
+    try {
+      const res = await fetch('/api/ai/crop-health', { headers: getAuthHeaders(false) });
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        setMonitors(Array.isArray(data.monitors) ? data.monitors : []);
+        setHealthSummary(data.summary || null);
+      }
+    } catch {
+      // Keep existing UI state on transient network error
+    } finally {
+      setLoadingMonitors(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCropHealthMonitors();
+  }, [isAuthenticated]);
+
+  const createThumbnailDataUrl = (src: string | null): Promise<string> =>
+    new Promise((resolve) => {
+      if (!src) return resolve('');
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 300;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve('');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.62));
+      };
+      img.onerror = () => resolve('');
+      img.src = src;
+    });
+
+  const saveScanToCropHealth = async (
+    diagData: any,
+    thumbDataUrl: string,
+    targetMonitor: CropHealthMonitorItem | null
+  ) => {
+    if (!isAuthenticated || !diagData) return;
+    setSavingCheckIn(true);
+    try {
+      const resolvedCrop = diagData.cropName || cropName.trim() || targetMonitor?.cropName || 'General Crop';
+      const resolvedPlot =
+        targetMonitor?.plotName ||
+        plotName.trim() ||
+        `${resolvedCrop} Plot (${predDistrict || 'Field'})`;
+      const weatherStr = diagData.weatherContext
+        ? `${diagData.weatherContext.temp}°C, ${diagData.weatherContext.condition}, ${diagData.weatherContext.humidity}`
+        : '';
+
+      const res = await fetch('/api/ai/crop-health', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          monitorId: targetMonitor?._id || undefined,
+          plotName: resolvedPlot,
+          cropName: resolvedCrop,
+          district: predDistrict,
+          state: predState,
+          growthStage,
+          diseaseName: diagData.diseaseName,
+          pathogenType: diagData.pathogenType || '',
+          confidence: diagData.confidence || '',
+          severityLevel: diagData.severityLevel || 'MODERATE',
+          severityScore: Number(diagData.severityScore ?? 55),
+          spreadRisk: diagData.spreadRisk || 'MEDIUM',
+          notes: notes.trim(),
+          chemicalTreatment: diagData.chemicalTreatment || '',
+          organicTreatment: diagData.organicTreatment || '',
+          recommendedAction: diagData.recommendedAction || '',
+          weatherSummary: weatherStr,
+          imageThumbnail: thumbDataUrl,
+          progressionSummary: diagData.progressionAssessment?.assessmentSummary || '',
+          treatmentApplied: treatmentApplied.trim()
+        })
+      });
+      const saved = await res.json();
+      if (res.ok && saved?.success && saved.monitor) {
+        if (targetMonitor) setFollowUpMonitor(saved.monitor);
+        setCheckInSavedMsg(
+          targetMonitor
+            ? `Follow-up check-in saved to "${saved.monitor.plotName}"`
+            : `New continuous monitor started: "${saved.monitor.plotName}"`
+        );
+        await fetchCropHealthMonitors();
+      }
+    } catch {
+      // Non-blocking save error
+    } finally {
+      setSavingCheckIn(false);
+    }
+  };
+
+  const handleStartFollowUp = (monitor: CropHealthMonitorItem) => {
+    setFollowUpMonitor(monitor);
+    setCropName(monitor.cropName || '');
+    setPlotName(monitor.plotName || '');
+    setTreatmentApplied('');
+    setCheckInSavedMsg(null);
+    setDiagnosis(null);
+    setErrorMsg(null);
+    setActiveTab('disease');
+    scanFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleResolveMonitor = async (monitorId: string) => {
+    try {
+      const res = await fetch(`/api/ai/crop-health/${encodeURIComponent(monitorId)}/resolve`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(false)
+      });
+      if (res.ok) {
+        if (followUpMonitor?._id === monitorId) setFollowUpMonitor(null);
+        await fetchCropHealthMonitors();
+      }
+    } catch {}
+  };
+
+  const handleDeleteMonitor = async (monitorId: string) => {
+    try {
+      const res = await fetch(`/api/ai/crop-health/${encodeURIComponent(monitorId)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(false)
+      });
+      if (res.ok) {
+        if (followUpMonitor?._id === monitorId) setFollowUpMonitor(null);
+        await fetchCropHealthMonitors();
+      }
+    } catch {}
+  };
+
+  // Translate fallback engine output, weather telemetry, or crop health timeline in non-English languages
   useEffect(() => {
     if (!language || language === 'en') return;
     const needsTranslate =
       diagnosis?.source === 'AGRISMART_DISEASE_ENGINE' ||
-      predData?.analytics?.source === 'AGRISMART_PREDICTIVE_ENGINE';
+      predData?.analytics?.source === 'AGRISMART_PREDICTIVE_ENGINE' ||
+      monitors.length > 0;
     if (!needsTranslate) return;
     const timer = setTimeout(() => {
       applyGoogleTranslation(language, true);
     }, 150);
     return () => clearTimeout(timer);
-  }, [diagnosis, predData, language]);
+  }, [diagnosis, predData, monitors, language]);
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
@@ -345,6 +509,22 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
     setLoading(true);
     setErrorMsg(null);
     setNotLeafInfo(null);
+    setCheckInSavedMsg(null);
+
+    let previousScanContext: any = null;
+    if (followUpMonitor) {
+      const lastChk = followUpMonitor.checkIns?.[followUpMonitor.checkIns.length - 1];
+      const lastTime = lastChk?.scanDate ? new Date(lastChk.scanDate).getTime() : Date.now();
+      const daysElapsed = Math.max(1, Math.round((Date.now() - lastTime) / (24 * 60 * 60 * 1000)));
+      previousScanContext = {
+        plotName: followUpMonitor.plotName,
+        diseaseName: followUpMonitor.currentDisease,
+        severityScore: followUpMonitor.latestSeverityScore,
+        severityLevel: lastChk?.severityLevel || 'MODERATE',
+        daysSinceLastScan: daysElapsed,
+        previousTreatment: treatmentApplied.trim() || lastChk?.chemicalTreatment || lastChk?.recommendedAction || ''
+      };
+    }
 
     try {
       const { res, data } = await fetchAuthWithRetry('/api/ai/disease-detection', {
@@ -358,7 +538,8 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
           state: predState,
           imageBase64,
           mimeType,
-          language
+          language,
+          previousScanContext
         })
       });
 
@@ -382,6 +563,10 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
         setNotLeafInfo(null);
         setDiagnosis(data.diagnosis);
         setMatchedCatalogProducts(Array.isArray(data.matchedCatalogProducts) ? data.matchedCatalogProducts : []);
+        if (isAuthenticated && (followUpMonitor || trackPlotEnabled)) {
+          const thumb = await createThumbnailDataUrl(imagePreview || imageBase64);
+          await saveScanToCropHealth(data.diagnosis, thumb, followUpMonitor);
+        }
       } else {
         throw new Error(data.message || 'Diagnosis failed.');
       }
@@ -625,8 +810,69 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
       {/* TAB 1: ADVANCED DISEASE DETECTION */}
       <div role="tabpanel" aria-labelledby="tab-disease" hidden={activeTab !== 'disease'}>
         <div className="space-y-6">
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-6 sm:p-8 space-y-5">
+          <div ref={scanFormRef} className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-6 sm:p-8 space-y-5">
             <form noValidate onSubmit={handleDetect} className="space-y-5">
+              {followUpMonitor ? (
+                <div className="bg-emerald-50 border border-emerald-300 rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-black text-emerald-950">
+                      <HeartPulse className="w-4 h-4 text-[#16A34A] shrink-0" aria-hidden="true" />
+                      <span>
+                        Follow-Up Check-In for &ldquo;{followUpMonitor.plotName}&rdquo; ({followUpMonitor.cropName}) — Prior Severity: {followUpMonitor.latestSeverityScore}% ({followUpMonitor.currentDisease})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFollowUpMonitor(null);
+                        setPlotName('');
+                        setTreatmentApplied('');
+                      }}
+                      className="bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-1 rounded-xl text-[11px] font-bold cursor-pointer self-start"
+                    >
+                      Switch to New Plot
+                    </button>
+                  </div>
+                  <div>
+                    <label htmlFor="dd-treatment-applied" className="block text-[11px] font-bold text-emerald-900 mb-1">
+                      Treatment / Spray Applied Since Last Scan (Optional)
+                    </label>
+                    <input
+                      id="dd-treatment-applied"
+                      type="text"
+                      value={treatmentApplied}
+                      onChange={(e) => setTreatmentApplied(e.target.value)}
+                      placeholder="e.g. Sprayed Neem Oil 5ml/L + Tricyclazole 0.6g/L 3 days ago"
+                      className="w-full bg-white border border-emerald-300 rounded-xl px-3.5 py-2 text-xs font-medium text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                isAuthenticated && (
+                  <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-xs font-bold text-[#101828] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={trackPlotEnabled}
+                        onChange={(e) => setTrackPlotEnabled(e.target.checked)}
+                        className="rounded border-slate-300 text-[#16A34A] focus:ring-[#16A34A]"
+                      />
+                      <HeartPulse className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
+                      <span>Track Plot Health &amp; Disease Progression Over Time</span>
+                    </label>
+                    {trackPlotEnabled && (
+                      <input
+                        type="text"
+                        value={plotName}
+                        onChange={(e) => setPlotName(e.target.value)}
+                        aria-label="Plot or field name for crop health tracking"
+                        placeholder="Field / Plot Name (e.g. North Paddy Plot A)"
+                        className="sm:w-72 bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 text-xs font-semibold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
+                      />
+                    )}
+                  </div>
+                )
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label htmlFor="dd-crop" className="block text-xs font-bold text-[#101828] mb-1.5 flex items-center gap-1.5">
@@ -798,6 +1044,70 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
                   <span>{st.checkPredictiveBtn}</span>
                 </button>
               </div>
+
+              {/* Continuous Crop-Health Save Banner / Manual Save Fallback */}
+              {isAuthenticated && (
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl px-4 py-3 text-xs">
+                  {checkInSavedMsg ? (
+                    <span className="font-bold text-emerald-800 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
+                      {checkInSavedMsg}
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-[#475569]">
+                      Save this scan to track severity recovery and schedule follow-up check-ins.
+                    </span>
+                  )}
+                  {!checkInSavedMsg && (
+                    <button
+                      type="button"
+                      disabled={savingCheckIn}
+                      onClick={async () => {
+                        const thumb = await createThumbnailDataUrl(imagePreview || imageBase64);
+                        await saveScanToCropHealth(diagnosis, thumb, followUpMonitor);
+                      }}
+                      className="btn-primary !py-2 !px-3.5 rounded-xl text-xs font-black cursor-pointer disabled:opacity-50"
+                    >
+                      {savingCheckIn ? 'Saving...' : 'Save to Crop Health Timeline'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* AI Follow-Up Progression & Treatment Effectiveness Assessment */}
+              {diagnosis.progressionAssessment && (
+                <div
+                  className={`rounded-2xl border p-4 space-y-2 ${
+                    String(diagnosis.progressionAssessment.trend).toUpperCase() === 'IMPROVING'
+                      ? 'bg-emerald-50/80 border-emerald-300'
+                      : String(diagnosis.progressionAssessment.trend).toUpperCase() === 'WORSENING'
+                      ? 'bg-rose-50/80 border-rose-300'
+                      : 'bg-amber-50/80 border-amber-300'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-black text-[#101828] flex items-center gap-1.5">
+                      {String(diagnosis.progressionAssessment.trend).toUpperCase() === 'IMPROVING' ? (
+                        <TrendingDown className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
+                      ) : String(diagnosis.progressionAssessment.trend).toUpperCase() === 'WORSENING' ? (
+                        <TrendingUp className="w-4 h-4 text-rose-600" aria-hidden="true" />
+                      ) : (
+                        <Minus className="w-4 h-4 text-amber-700" aria-hidden="true" />
+                      )}
+                      <span>Disease Progression vs Previous Scan</span>
+                    </span>
+                    <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-white border border-slate-300 text-[#101828]">
+                      {diagnosis.progressionAssessment.trend} ({Number(diagnosis.progressionAssessment.deltaScore || 0) > 0 ? `+${diagnosis.progressionAssessment.deltaScore}` : diagnosis.progressionAssessment.deltaScore || 0}%) • Next scan in {diagnosis.progressionAssessment.nextCheckInDays || 3}d
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-[#101828]">
+                    {diagnosis.progressionAssessment.assessmentSummary}
+                  </p>
+                  <p className="text-xs text-[#334155]">
+                    <strong>Treatment Effectiveness:</strong> {diagnosis.progressionAssessment.treatmentEffectiveness}
+                  </p>
+                </div>
+              )}
 
               {/* Advanced Severity & Microclimate Spread Risk Bars */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1070,6 +1380,18 @@ const DiseaseDetection: React.FC<DiseaseDetectionProps> = ({ initialTab = 'disea
               </div>
             </div>
           )}
+
+          {/* Continuous Crop-Health Monitoring & Disease Progression Tracker */}
+          <CropHealthMonitorPanel
+            monitors={monitors}
+            summary={healthSummary}
+            loading={loadingMonitors}
+            isAuthenticated={isAuthenticated}
+            activeFollowUpId={followUpMonitor?._id || null}
+            onStartFollowUp={handleStartFollowUp}
+            onResolveMonitor={handleResolveMonitor}
+            onDeleteMonitor={handleDeleteMonitor}
+          />
         </div>
       </div>
 

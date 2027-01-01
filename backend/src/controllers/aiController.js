@@ -364,7 +364,8 @@ exports.detectDisease = async (req, res) => {
       growthStage = '',
       district = '',
       state = '',
-      language = 'en'
+      language = 'en',
+      previousScanContext = null
     } = req.body || {};
 
     if (req.file && fs.existsSync(req.file.path)) {
@@ -394,6 +395,17 @@ exports.detectDisease = async (req, res) => {
       ? `District Microclimate (${district}): ${liveWeather.temp}°C, ${liveWeather.condition}, Humidity ${liveWeather.humidity}, Wind ${liveWeather.windSpeed}`
       : 'District Microclimate: Not provided';
 
+    const hasPrevContext = previousScanContext && typeof previousScanContext === 'object' && previousScanContext.diseaseName;
+    const progressionPromptBlock = hasPrevContext
+      ? `\nCONTINUOUS CROP-HEALTH FOLLOW-UP CONTEXT:
+- Plot Name: ${previousScanContext.plotName || 'Monitored Plot'}
+- Previous Scan Diagnosis: ${previousScanContext.diseaseName}
+- Previous Severity: ${previousScanContext.severityLevel || 'MODERATE'} (${Number(previousScanContext.severityScore ?? 50)}%)
+- Days Elapsed Since Last Scan: ${Number(previousScanContext.daysSinceLastScan ?? 1)} day(s)
+- Previous Treatment Advised: ${previousScanContext.previousTreatment || 'Not logged'}
+- Evaluate whether symptoms show RECOVERY/IMPROVING, STABLE, or WORSENING/ESCALATING progression compared to ${Number(previousScanContext.severityScore ?? 50)}% severity, and include "progressionAssessment" in JSON.`
+      : '';
+
     const hasDiseaseKey = resolveAiApiKeys('AI_API_KEY_DISEASE_DETECTION').length > 0;
     let aiDiagnosis = null;
 
@@ -418,7 +430,7 @@ DO NOT invent or guess a plant disease for non-plant objects under any circumsta
 - Crop: ${cropName ? cropName : 'Determine from the leaf image if visible'}
 - Growth Stage: ${growthStage || 'Not specified'}
 - Observed Symptoms: ${notes || 'Examine image lesions/discoloration'}
-- ${weatherContext}
+- ${weatherContext}${progressionPromptBlock}
 - Provide BOTH core pathology diagnosis AND advanced severity, spread risk under local weather, lookalike differential checks, nutrient deficiency check, and a step-by-step recovery timeline.
 - STRICT LANGUAGE RULE: Write ALL text values strictly in **${targetLanguageName}** (keep enum codes severityLevel in {MILD, MODERATE, SEVERE, CRITICAL, HEALTHY} and spreadRisk in {LOW, MEDIUM, HIGH}, plus numbers/units like 96%, 0.6g/L, and JSON keys in English).
 
@@ -455,7 +467,14 @@ Respond in valid JSON only with this exact schema:
     { "day": "<Day 1 in ${targetLanguageName}>", "action": "<Immediate isolation & treatment in ${targetLanguageName}>" },
     { "day": "<Day 3-5 in ${targetLanguageName}>", "action": "<Follow-up check / booster spray in ${targetLanguageName}>" },
     { "day": "<Day 10-14 in ${targetLanguageName}>", "action": "<New leaf recovery & nutrition check in ${targetLanguageName}>" }
-  ]
+  ],
+  "progressionAssessment": ${hasPrevContext ? `{
+    "trend": "IMPROVING | STABLE | WORSENING",
+    "deltaScore": 0,
+    "treatmentEffectiveness": "<Whether prior treatment is containing lesions or needs rotation in ${targetLanguageName}>",
+    "assessmentSummary": "<Direct progression comparison vs previous ${Number(previousScanContext.severityScore ?? 50)}% scan in ${targetLanguageName}>",
+    "nextCheckInDays": 3
+  }` : 'null'}
 }`;
 
       const aiResult = await callGeminiAi(prompt, imageBase64, mimeType, {
@@ -561,6 +580,33 @@ Respond in valid JSON only with this exact schema:
         ],
         weatherContext: liveWeather,
         source: 'AGRISMART_DISEASE_ENGINE'
+      };
+    }
+
+    if (hasPrevContext) {
+      const prevScore = Number(previousScanContext.severityScore ?? 50);
+      const currScore = Number(aiDiagnosis.severityScore ?? 50);
+      const deltaScore = currScore - prevScore;
+      const computedTrend = deltaScore <= -5 ? 'IMPROVING' : deltaScore >= 5 ? 'WORSENING' : 'STABLE';
+      const existingProg = aiDiagnosis.progressionAssessment && typeof aiDiagnosis.progressionAssessment === 'object'
+        ? aiDiagnosis.progressionAssessment
+        : {};
+      const nextDays = currScore >= 75 ? 2 : currScore >= 40 ? 3 : currScore > 12 ? 5 : 7;
+
+      aiDiagnosis.progressionAssessment = {
+        trend: existingProg.trend || computedTrend,
+        deltaScore,
+        treatmentEffectiveness:
+          existingProg.treatmentEffectiveness ||
+          (computedTrend === 'IMPROVING'
+            ? 'Prior treatment appears to be reducing lesion severity. Continue follow-up protection and balanced foliar nutrition.'
+            : computedTrend === 'WORSENING'
+            ? 'Severity has increased since the previous check-in. Escalate to targeted active ingredient rotation and prune heavily infected leaves.'
+            : 'Infection intensity is currently stable. Complete the scheduled spray cycle and re-scan in a few days.'),
+        assessmentSummary:
+          existingProg.assessmentSummary ||
+          `Severity moved from ${prevScore}% (${previousScanContext.diseaseName}) to ${currScore}% (${aiDiagnosis.diseaseName}) over ${Number(previousScanContext.daysSinceLastScan ?? 1)} day(s).`,
+        nextCheckInDays: Number(existingProg.nextCheckInDays || nextDays)
       };
     }
 

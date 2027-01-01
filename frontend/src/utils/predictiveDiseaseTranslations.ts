@@ -95,10 +95,10 @@ export interface PredictiveDiseaseStrings {
 }
 
 const en: PredictiveDiseaseStrings = {
-  badge: 'AI Predictive Analytics & Plant Pathology Lab',
-  pageTitle: 'Predictive Analytics & Advanced Disease Detection',
+  badge: 'AgriVision AI • Intelligent Crop Doctor & Health Monitor',
+  pageTitle: 'AgriVision AI – Intelligent Crop Doctor & Predictive Analytics',
   pageSubtitle:
-    'Combine live district weather telemetry, APMC mandi trends, and Gemini Multimodal Vision to forecast crop outbreaks early and diagnose leaf diseases with severity & day-by-day recovery plans.',
+    'Upload or capture crop photos to detect diseases, estimate severity, get treatments, and continuously monitor recovery progression over time alongside live weather forecasts.',
   tabListAria: 'Crop Intelligence Modules',
   tabDisease: 'Advanced Disease Detection',
   tabPredictive: 'Predictive Analytics & Forecasts',
