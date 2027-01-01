@@ -1677,3 +1677,6 @@ exports.synthesizeSpeech = async (req, res) => {
     return res.status(502).json({ success: false, message: 'Speech audio temporarily unavailable.' });
   }
 };
+
+exports.callGeminiAi = callGeminiAi;
+exports.resolveAiApiKeys = resolveAiApiKeys;

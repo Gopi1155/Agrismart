@@ -70,6 +70,7 @@ const GovtSchemes: React.FC = () => {
 
   const [schemes, setSchemes] = useState<SchemeItem[]>([]);
   const [pmfbyEstimate, setPmfbyEstimate] = useState<PmfbyEstimate | null>(null);
+  const [liveSourcesUsed, setLiveSourcesUsed] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({});
 
@@ -103,6 +104,7 @@ const GovtSchemes: React.FC = () => {
       if (res.ok && data?.success) {
         setSchemes(Array.isArray(data.schemes) ? data.schemes : []);
         setPmfbyEstimate(data.pmfbyEstimate || null);
+        setLiveSourcesUsed(Array.isArray(data.liveSourcesUsed) ? data.liveSourcesUsed : []);
       }
     } catch {
       // Keep UI state on transient failure
@@ -125,9 +127,16 @@ const GovtSchemes: React.FC = () => {
       <BackButton />
 
       <div className="bg-[#101828] text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-[#1E293B] space-y-2">
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider bg-amber-400 text-gray-950 px-3 py-1 rounded-full">
-          <Landmark className="w-3.5 h-3.5" aria-hidden="true" /> Govt Schemes, Subsidies &amp; PMFBY Insurance Advisor
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider bg-amber-400 text-gray-950 px-3 py-1 rounded-full">
+            <Landmark className="w-3.5 h-3.5" aria-hidden="true" /> Govt Schemes, Subsidies &amp; PMFBY Insurance Advisor
+          </span>
+          {liveSourcesUsed.length > 0 && (
+            <span className="text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 px-2.5 py-1 rounded-full">
+              Live Sync: {liveSourcesUsed.join(' • ')}
+            </span>
+          )}
+        </div>
         <h1 className="text-2xl sm:text-3xl font-black text-white">
           Eligibility Matcher, Deadlines &amp; Document Checklist
         </h1>

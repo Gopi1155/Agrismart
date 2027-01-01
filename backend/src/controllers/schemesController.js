@@ -1,4 +1,10 @@
 // Govt Schemes, Subsidies & Crop Insurance (PMFBY / PM-KISAN / PM-KUSUM / PMMSY) Advisor
+const axios = require('axios');
+const { callGeminiAi, resolveAiApiKeys } = require('./aiController');
+
+// 15-minute cache for data.gov.in / myScheme live responses
+const liveSchemesCache = new Map();
+const LIVE_SCHEMES_TTL_MS = 15 * 60 * 1000;
 
 const SCHEMES_CATALOG = [
   {
@@ -238,7 +244,213 @@ const computeInsuranceEstimate = (cropName = 'Paddy', acres = 2) => {
   };
 };
 
-// @desc    Match eligible Govt Schemes, Subsidies & PMFBY Crop Insurance
+// Optional Live Feed #1: data.gov.in OGD Resource API (when GOVT_SCHEMES_DATA_GOV_RESOURCE_ID / GOVT_SCHEMES_API_URL is configured)
+const fetchDataGovSchemes = async () => {
+  const apiKey = (process.env.GOVT_SCHEMES_API_KEY || process.env.MANDI_API_KEY || '').trim();
+  const rawUrl = (process.env.GOVT_SCHEMES_API_URL || '').trim();
+  const resourceId = (process.env.GOVT_SCHEMES_DATA_GOV_RESOURCE_ID || '').trim();
+
+  if (!apiKey || (!rawUrl && !resourceId)) return [];
+
+  const targetUrl = rawUrl
+    ? rawUrl
+    : `https://api.data.gov.in/resource/${encodeURIComponent(resourceId)}?format=json&api-key=${encodeURIComponent(apiKey)}&limit=40`;
+
+  const cacheKey = `datagov::${targetUrl}`;
+  const cached = liveSchemesCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.records;
+  }
+
+  try {
+    const resp = await axios.get(targetUrl, {
+      params: rawUrl ? { format: 'json', 'api-key': apiKey, limit: 40 } : undefined,
+      timeout: 5500
+    });
+    const records = Array.isArray(resp.data?.records) ? resp.data.records : [];
+    const mapped = records
+      .map((rec, idx) => {
+        const name =
+          rec.scheme_name ||
+          rec.name_of_scheme ||
+          rec.scheme ||
+          rec.title ||
+          rec.programme_name ||
+          '';
+        if (!name || String(name).trim().length < 3) return null;
+        const desc =
+          rec.details ||
+          rec.objective ||
+          rec.description ||
+          rec.salient_features ||
+          rec.benefit ||
+          rec.purpose ||
+          `Official scheme record published by ${rec.ministry || rec.department || 'Ministry of Agriculture & Farmers Welfare'}.`;
+        return {
+          id: `datagov_${idx}_${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 24)}`,
+          name: String(name).trim(),
+          shortTag: 'data.gov.in Official Record',
+          scope: rec.state_ut && !/all india|central/i.test(String(rec.state_ut)) ? 'STATE' : 'CENTRAL',
+          states: rec.state_ut ? [String(rec.state_ut).trim()] : undefined,
+          targetRoles: ['FARMER'],
+          category: /insur|pmfby|bima/i.test(name)
+            ? 'INSURANCE'
+            : /solar|irrig|drip|pump/i.test(name)
+            ? 'SOLAR_IRRIGATION'
+            : /mech|drone|tractor/i.test(name)
+            ? 'DRONE_MACHINERY'
+            : /fish|aqua|matsya/i.test(name)
+            ? 'AQUACULTURE'
+            : /credit|kcc|loan/i.test(name)
+            ? 'CREDIT'
+            : 'INCOME_SUPPORT',
+          subsidySummary: String(desc).trim().slice(0, 320),
+          estimatedBenefit: Number(String(rec.allocation || rec.amount || '0').replace(/[^\d.]/g, '')) || 25000,
+          eligibilityScore: 92,
+          deadlineWindow: rec.year || rec.period || 'Check State Agriculture Dept Notification',
+          portalUrl: 'https://www.data.gov.in/',
+          eligibilityRules: String(rec.eligibility || 'Farmers registered under respective state/central agriculture guidelines.'),
+          requiredDocuments: [
+            'Aadhaar Card (mobile-linked)',
+            'Land Record / Pattadar Passbook',
+            'Bank Passbook (DBT-enabled)'
+          ],
+          stepsToApply: [
+            'Check guidelines with your Mandal Agriculture Officer / RSK or official DBT agriculture portal.'
+          ],
+          dataSourceTag: 'LIVE_DATA_GOV_IN'
+        };
+      })
+      .filter(Boolean);
+
+    liveSchemesCache.set(cacheKey, { expiresAt: Date.now() + LIVE_SCHEMES_TTL_MS, records: mapped });
+    return mapped;
+  } catch (err) {
+    console.warn('⚠️ data.gov.in schemes fetch warning:', err.message);
+    return [];
+  }
+};
+
+// Optional Live Feed #2: myScheme / API Setu (when MYSCHEME_API_KEY + MYSCHEME_API_URL are configured)
+const fetchMySchemeApi = async ({ state, query }) => {
+  const apiKey = (process.env.MYSCHEME_API_KEY || '').trim();
+  const apiUrl = (process.env.MYSCHEME_API_URL || '').trim();
+  const clientId = (process.env.MYSCHEME_CLIENT_ID || '').trim();
+  if (!apiKey || !apiUrl) return [];
+
+  const cacheKey = `myscheme::${state}::${query}`;
+  const cached = liveSchemesCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.records;
+  }
+
+  try {
+    const resp = await axios.get(apiUrl, {
+      params: { q: query || 'agriculture farmer', state },
+      headers: {
+        'x-api-key': apiKey,
+        ...(clientId ? { 'x-client-id': clientId } : {}),
+        Accept: 'application/json'
+      },
+      timeout: 5500
+    });
+    const rawItems = Array.isArray(resp.data?.data) ? resp.data.data : Array.isArray(resp.data?.schemes) ? resp.data.schemes : [];
+    const mapped = rawItems.slice(0, 12).map((item, idx) => ({
+      id: `myscheme_${item.slug || idx}`,
+      name: item.schemeName || item.name || 'Government Agriculture Scheme',
+      shortTag: 'myScheme Official API',
+      scope: item.level === 'State' ? 'STATE' : 'CENTRAL',
+      targetRoles: ['FARMER'],
+      category: 'INCOME_SUPPORT',
+      subsidySummary: item.briefDescription || item.benefits || 'Official government welfare benefit.',
+      estimatedBenefit: 15000,
+      eligibilityScore: 94,
+      deadlineWindow: 'Check official myScheme portal window',
+      portalUrl: item.schemeUrl || 'https://www.myscheme.gov.in/',
+      eligibilityRules: item.eligibility || 'Refer to scheme guidelines on myScheme.',
+      requiredDocuments: Array.isArray(item.documents) && item.documents.length > 0 ? item.documents : ['Aadhaar Card', 'Land Record', 'Bank Passbook'],
+      stepsToApply: ['Apply online via myscheme.gov.in using Aadhaar authentication.'],
+      dataSourceTag: 'LIVE_MYSCHEME_API'
+    }));
+    liveSchemesCache.set(cacheKey, { expiresAt: Date.now() + LIVE_SCHEMES_TTL_MS, records: mapped });
+    return mapped;
+  } catch (err) {
+    console.warn('⚠️ myScheme API fetch warning:', err.message);
+    return [];
+  }
+};
+
+// Optional Live Feed #3: Gemini AI State/District Scheme Advisor (when AI_API_KEY_GOVT_SCHEMES or AI_API_KEY is configured)
+const fetchGeminiLiveSchemes = async ({ role, state, district, acres, crop, category }) => {
+  if (resolveAiApiKeys('AI_API_KEY_GOVT_SCHEMES').length === 0) return [];
+  const cacheKey = `gemini::${role}::${state}::${district}::${crop}::${category}`;
+  const cached = liveSchemesCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.records;
+  }
+
+  const prompt = `You are an Indian Ministry of Agriculture & State Agricultural Subsidy Advisor.
+Find up to 3 genuine, currently active STATE or CENTRAL agricultural/aquaculture schemes or subsidies tailored specifically to this grower:
+- Role: ${role}
+- State: ${state}
+- District: ${district}
+- Area: ${acres} Acres
+- Crop / Species: ${crop}
+- Focus Category: ${category}
+
+Avoid duplicating generic central schemes (PM-KISAN, PMFBY, PM-KUSUM, PMMSY, KCC) unless there is a specific ${state} state top-up or district mission detail.
+Return strictly valid JSON:
+{
+  "schemes": [
+    {
+      "name": "<Official Scheme Name>",
+      "shortTag": "<Short 2-4 word subsidy badge>",
+      "scope": "STATE | CENTRAL",
+      "category": "INSURANCE | INCOME_SUPPORT | SOLAR_IRRIGATION | DRONE_MACHINERY | AQUACULTURE | CREDIT",
+      "subsidySummary": "<Clear subsidy percentage/benefit in ₹>",
+      "estimatedBenefit": 20000,
+      "deadlineWindow": "<Seasonal/rolling window>",
+      "portalUrl": "<Official .gov.in or .nic.in portal URL>",
+      "eligibilityRules": "<Exact eligibility criteria>",
+      "requiredDocuments": ["<Doc 1>", "<Doc 2>", "<Doc 3>"],
+      "stepsToApply": ["<Step 1>", "<Step 2>"]
+    }
+  ]
+}`;
+
+  try {
+    const aiRes = await callGeminiAi(prompt, null, 'image/jpeg', {
+      envKeyName: 'AI_API_KEY_GOVT_SCHEMES',
+      timeoutMs: 6000,
+      totalTimeoutMs: 7500,
+      maxModels: 2
+    });
+    const list = Array.isArray(aiRes?.data?.schemes) ? aiRes.data.schemes : [];
+    const mapped = list.map((s, idx) => ({
+      id: `ai_${state.toLowerCase().replace(/[^a-z0-9]/g, '')}_${idx}`,
+      name: s.name || `${state} Agricultural Subsidy`,
+      shortTag: s.shortTag || `${state} Live Match`,
+      scope: s.scope === 'CENTRAL' ? 'CENTRAL' : 'STATE',
+      targetRoles: [role],
+      category: s.category || 'INCOME_SUPPORT',
+      subsidySummary: s.subsidySummary || 'State agriculture subsidy support.',
+      estimatedBenefit: Number(s.estimatedBenefit) || 15000,
+      eligibilityScore: 97,
+      deadlineWindow: s.deadlineWindow || 'Seasonal State Portal Window',
+      portalUrl: /^https?:\/\//i.test(String(s.portalUrl || '')) ? s.portalUrl : 'https://www.myscheme.gov.in/',
+      eligibilityRules: s.eligibilityRules || `Farmers/growers registered in ${district}, ${state}.`,
+      requiredDocuments: Array.isArray(s.requiredDocuments) && s.requiredDocuments.length > 0 ? s.requiredDocuments : ['Aadhaar Card', 'Land / Pond Record', 'Bank Passbook'],
+      stepsToApply: Array.isArray(s.stepsToApply) && s.stepsToApply.length > 0 ? s.stepsToApply : ['Apply through your District Agriculture / Fisheries office.'],
+      dataSourceTag: 'LIVE_GEMINI_SCHEMES_AI'
+    }));
+    liveSchemesCache.set(cacheKey, { expiresAt: Date.now() + LIVE_SCHEMES_TTL_MS, records: mapped });
+    return mapped;
+  } catch {
+    return [];
+  }
+};
+
+// @desc    Match eligible Govt Schemes, Subsidies & PMFBY Crop Insurance (Live API + Official Rules)
 // @route   POST /api/schemes/match
 // @access  Private
 exports.matchGovtSchemes = async (req, res) => {
@@ -261,7 +473,26 @@ exports.matchGovtSchemes = async (req, res) => {
     const cleanCat = String(category || 'ALL').toUpperCase();
     const searchQ = String(query || '').trim().toLowerCase();
 
-    const matched = SCHEMES_CATALOG.filter((s) => {
+    // Query configured live APIs in parallel (returns [] quickly when unconfigured)
+    const [dataGovSchemes, mySchemeItems, aiStateSchemes] = await Promise.all([
+      fetchDataGovSchemes(),
+      fetchMySchemeApi({ state: cleanState, query: searchQ }),
+      fetchGeminiLiveSchemes({
+        role: effectiveRole,
+        state: cleanState,
+        district: cleanDistrict,
+        acres,
+        crop,
+        category: cleanCat
+      })
+    ]);
+
+    const liveSourcesUsed = [];
+    if (mySchemeItems.length > 0) liveSourcesUsed.push('LIVE_MYSCHEME_API');
+    if (dataGovSchemes.length > 0) liveSourcesUsed.push('LIVE_DATA_GOV_IN');
+    if (aiStateSchemes.length > 0) liveSourcesUsed.push('LIVE_GEMINI_SCHEMES_AI');
+
+    const curatedMatched = SCHEMES_CATALOG.filter((s) => {
       if (s.scope === 'STATE' && Array.isArray(s.states)) {
         const stateMatch = s.states.some((st) => st.toLowerCase() === cleanState.toLowerCase());
         if (!stateMatch) return false;
@@ -270,11 +501,6 @@ exports.matchGovtSchemes = async (req, res) => {
         if (!s.targetRoles.includes('AQUACULTURE') && !s.targetRoles.includes('AQUACULTURE_PROVIDER')) {
           return false;
         }
-      }
-      if (cleanCat !== 'ALL' && s.category !== cleanCat) return false;
-      if (searchQ) {
-        const hay = `${s.name} ${s.shortTag} ${s.subsidySummary} ${s.category}`.toLowerCase();
-        if (!hay.includes(searchQ)) return false;
       }
       return true;
     }).map((s) => {
@@ -286,16 +512,36 @@ exports.matchGovtSchemes = async (req, res) => {
       return {
         ...s,
         estimatedBenefit,
-        eligibilityScore: s.scope === 'STATE' ? 98 : s.targetRoles.includes(effectiveRole) ? 95 : 85
+        eligibilityScore: s.scope === 'STATE' ? 98 : s.targetRoles.includes(effectiveRole) ? 95 : 85,
+        dataSourceTag: 'OFFICIAL_RULES'
       };
     });
 
-    matched.sort((a, b) => b.eligibilityScore - a.eligibilityScore);
+    const allCombined = [...mySchemeItems, ...aiStateSchemes, ...dataGovSchemes, ...curatedMatched];
+    const seenNames = new Set();
+    const matched = [];
+
+    for (const s of allCombined) {
+      const nameKey = String(s.name || '').toLowerCase().trim();
+      if (!nameKey || seenNames.has(nameKey)) continue;
+      seenNames.add(nameKey);
+
+      if (cleanCat !== 'ALL' && s.category !== cleanCat) continue;
+      if (searchQ) {
+        const hay = `${s.name} ${s.shortTag} ${s.subsidySummary} ${s.category}`.toLowerCase();
+        if (!hay.includes(searchQ)) continue;
+      }
+      matched.push(s);
+    }
+
+    matched.sort((a, b) => (b.eligibilityScore || 0) - (a.eligibilityScore || 0));
 
     const pmfbyEstimate = effectiveRole === 'AQUACULTURE' ? null : computeInsuranceEstimate(crop, acres);
 
     return res.json({
       success: true,
+      source: liveSourcesUsed[0] || 'CURATED_OFFICIAL_RULES',
+      liveSourcesUsed,
       profile: {
         role: effectiveRole,
         state: cleanState,
