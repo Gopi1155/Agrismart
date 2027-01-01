@@ -17,7 +17,7 @@ export const RouteLanguageSync: React.FC = () => {
 
     const timer = setTimeout(() => {
       applyGoogleTranslation(language, true);
-    }, 200);
+    }, 60);
 
     return () => clearTimeout(timer);
   }, [location.pathname, location.search, language]);

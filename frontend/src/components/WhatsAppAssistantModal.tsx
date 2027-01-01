@@ -263,7 +263,7 @@ const WhatsAppAssistantModal: React.FC<Props> = ({ onClose }) => {
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-                className="bg-transparent text-xs text-amber-200 font-semibold focus:outline-none cursor-pointer"
+                className="notranslate bg-transparent text-xs text-amber-200 font-semibold focus:outline-none cursor-pointer"
                 title="WhatsApp & Website Language"
               >
                 {SUPPORTED_LANGUAGES.map((l) => (

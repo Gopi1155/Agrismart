@@ -600,7 +600,7 @@ const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABA
                 setLanguage(e.target.value as LanguageCode);
               }}
               aria-label="Select AI Voice Assistant language"
-              className="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1 text-xs font-bold text-amber-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+              className="notranslate bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1 text-xs font-bold text-amber-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
             >
               {SUPPORTED_LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code} className="bg-slate-900 text-white">

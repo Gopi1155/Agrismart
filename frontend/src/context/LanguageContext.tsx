@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { getCachedTranslation, translateTextsClient } from '../utils/clientTranslate';
 
 export type LanguageCode =
   | 'en' // English
@@ -2115,12 +2116,33 @@ const translations: Record<LanguageCode, Record<string, string>> = {
     all: 'سب'}
 };
 
-// In-page live DOM translation engine (fallback when Google Translate widget is unavailable)
+// Live React-safe DOM & placeholder translation engine (instant zero-refresh switching)
 let isDomTranslating = false;
-let googleTranslateRetryTimer: ReturnType<typeof setTimeout> | null = null;
-let googleTranslateRescanTimer: ReturnType<typeof setTimeout> | null = null;
+let isAsyncTranslating = false;
+let asyncRescanQueued = false;
+let activeDomLanguage: LanguageCode = 'en';
+let currentDesiredLanguage: LanguageCode = 'en';
+let domRescanTimer: ReturnType<typeof setTimeout> | null = null;
+
+const SKIP_EXACT_TOKENS = new Set([
+  'AgriSmart',
+  'AgriSmart 2.0',
+  'APMC',
+  'OTP',
+  'KYC',
+  'NPK',
+  'MRP',
+  'QR',
+  'GPS',
+  'PDF',
+  'JPG',
+  'PNG',
+  'WEBP',
+  'AI'
+]);
 
 const clearGoogTransCookies = () => {
+  if (typeof window === 'undefined') return;
   const hostname = window.location.hostname;
   document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
   if (hostname.includes('.')) {
@@ -2129,56 +2151,76 @@ const clearGoogTransCookies = () => {
   }
 };
 
-const setGoogTransCookies = (code: string) => {
-  const hostname = window.location.hostname;
-  document.cookie = `googtrans=/en/${code}; path=/;`;
-  if (hostname.includes('.')) {
-    document.cookie = `googtrans=/en/${code}; path=/; domain=${hostname};`;
-    document.cookie = `googtrans=/en/${code}; path=/; domain=.${hostname};`;
+const isEligibleTextNode = (node: Text): boolean => {
+  const parent = node.parentElement;
+  if (!parent) return false;
+  const tag = parent.tagName.toLowerCase();
+  if (tag === 'script' || tag === 'style' || tag === 'input' || tag === 'textarea' || tag === 'code' || tag === 'pre' || tag === 'svg') {
+    return false;
   }
+  if (parent.isContentEditable) return false;
+  if (parent.closest('.notranslate')) return false;
+  return true;
 };
 
-const restoreGoogleBannerOriginal = () => {
+const needsDomTranslation = (clean: string): boolean => {
+  if (!clean || clean.length < 2) return false;
+  if (SKIP_EXACT_TOKENS.has(clean)) return false;
+  if (/^(https?:\/\/|\S+@\S+\.\S+|₹[\d,.\s/+-]+|\+?[\d\s()-]{6,})$/i.test(clean)) return false;
+  return /[A-Za-z]{2,}/.test(clean);
+};
+
+const restoreInPageDomOriginal = () => {
+  if (typeof document === 'undefined' || !document.body) return;
+  isDomTranslating = true;
   try {
-    const frames = document.querySelectorAll('iframe.goog-te-banner-frame, iframe.VIpgJd-ZVi9od-ORHb-OEVmcd');
-    frames.forEach((frame) => {
-      try {
-        const doc = (frame as HTMLIFrameElement).contentDocument || (frame as HTMLIFrameElement).contentWindow?.document;
-        if (!doc) return;
-        const restoreBtn = doc.querySelector('#\\:1\\.restore, button[id$=".restore"], a[id$=".restore"]') as HTMLElement | null;
-        if (restoreBtn) restoreBtn.click();
-      } catch {
-        // Ignore cross-origin iframe access if any
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node: Text | null;
+    while ((node = walker.nextNode() as Text)) {
+      const prevOrig = (node as any).__agriOrig;
+      const prevTranslated = (node as any).__agriTranslated;
+      if (prevOrig !== undefined && node.nodeValue === prevTranslated) {
+        node.nodeValue = prevOrig;
       }
+      delete (node as any).__agriOrig;
+      delete (node as any).__agriTranslated;
+    }
+
+    const fields = document.querySelectorAll('input[placeholder], textarea[placeholder]');
+    fields.forEach((el) => {
+      const inp = el as HTMLInputElement | HTMLTextAreaElement;
+      const prevOrig = (inp as any).__agriOrigPlaceholder;
+      const prevTr = (inp as any).__agriTrPlaceholder;
+      if (prevOrig !== undefined && inp.placeholder === prevTr) {
+        inp.placeholder = prevOrig;
+      }
+      delete (inp as any).__agriOrigPlaceholder;
+      delete (inp as any).__agriTrPlaceholder;
     });
-  } catch {
-    // Ignore
+  } finally {
+    isDomTranslating = false;
   }
 };
 
 export const applyInPageDomTranslation = (targetLang: LanguageCode) => {
   if (typeof document === 'undefined' || !document.body || isDomTranslating) return;
 
+  if (activeDomLanguage !== targetLang && activeDomLanguage !== 'en') {
+    restoreInPageDomOriginal();
+  }
+  activeDomLanguage = targetLang;
+  document.documentElement.lang = targetLang || 'en';
+  document.documentElement.dir = targetLang === 'ur' ? 'rtl' : 'ltr';
+
+  if (targetLang === 'en') {
+    restoreInPageDomOriginal();
+    return;
+  }
+
   isDomTranslating = true;
   try {
-    if (targetLang === 'en') {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      let node: Text | null;
-      while ((node = walker.nextNode() as Text)) {
-        const prevOrig = (node as any).__agriOrig;
-        const prevTranslated = (node as any).__agriTranslated;
-        if (prevOrig !== undefined && node.nodeValue === prevTranslated) {
-          node.nodeValue = prevOrig;
-        }
-        delete (node as any).__agriOrig;
-        delete (node as any).__agriTranslated;
-      }
-      return;
-    }
-
     const enDict = translations['en'];
-    const targetDict = translations[targetLang];
-    if (!targetDict) return;
+    const targetDict = translations[targetLang] || {};
 
     const phrasePairs: [string, string][] = [];
     for (const key of Object.keys(enDict)) {
@@ -2188,30 +2230,35 @@ export const applyInPageDomTranslation = (targetLang: LanguageCode) => {
         phrasePairs.push([enVal.trim(), trVal.trim()]);
       }
     }
-
     phrasePairs.sort((a, b) => b[0].length - a[0].length);
 
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node: Text | null;
     while ((node = walker.nextNode() as Text)) {
-      const parent = node.parentElement;
-      if (!parent) continue;
-      const tag = parent.tagName.toLowerCase();
-      if (tag === 'script' || tag === 'style' || tag === 'input' || tag === 'textarea' || tag === 'code' || tag === 'pre') continue;
-      if (parent.isContentEditable) continue;
-      if (parent.closest('.notranslate')) continue;
+      if (!isEligibleTextNode(node)) continue;
 
-      // If React changed the text node since our last DOM rewrite, treat current nodeValue as fresh source
       const prevTranslated = (node as any).__agriTranslated;
-      const orig =
-        (node as any).__agriOrig !== undefined && node.nodeValue === prevTranslated
-          ? (node as any).__agriOrig
-          : node.nodeValue;
-      if (!orig || !orig.trim()) continue;
+      if (prevTranslated !== undefined && node.nodeValue === prevTranslated) continue;
 
+      const orig = node.nodeValue || '';
+      const clean = orig.replace(/\s+/g, ' ').trim();
+      if (!needsDomTranslation(clean)) continue;
+
+      // 1) Check persistent translation cache for exact phrase match (0ms)
+      const cached = getCachedTranslation(clean, targetLang);
+      if (cached && cached !== clean) {
+        const lead = orig.match(/^\s*/)?.[0] || '';
+        const trail = orig.match(/\s*$/)?.[0] || '';
+        const nextVal = `${lead}${cached}${trail}`;
+        (node as any).__agriOrig = orig;
+        (node as any).__agriTranslated = nextVal;
+        node.nodeValue = nextVal;
+        continue;
+      }
+
+      // 2) Apply static UI dictionary replacements
       let textToTranslate = orig;
       let modified = false;
-
       for (const [enText, trText] of phrasePairs) {
         if (textToTranslate.includes(enText)) {
           textToTranslate = textToTranslate.split(enText).join(trText);
@@ -2225,6 +2272,23 @@ export const applyInPageDomTranslation = (targetLang: LanguageCode) => {
         node.nodeValue = textToTranslate;
       }
     }
+
+    // Also translate cached/dictionary placeholders immediately
+    const fields = document.querySelectorAll('input[placeholder], textarea[placeholder]');
+    fields.forEach((el) => {
+      const inp = el as HTMLInputElement | HTMLTextAreaElement;
+      if (inp.closest('.notranslate')) return;
+      if ((inp as any).__agriTrPlaceholder !== undefined && inp.placeholder === (inp as any).__agriTrPlaceholder) return;
+      const origPh = inp.placeholder || '';
+      const cleanPh = origPh.replace(/\s+/g, ' ').trim();
+      if (!needsDomTranslation(cleanPh)) return;
+      const cachedPh = getCachedTranslation(cleanPh, targetLang);
+      if (cachedPh && cachedPh !== cleanPh) {
+        (inp as any).__agriOrigPlaceholder = origPh;
+        (inp as any).__agriTrPlaceholder = cachedPh;
+        inp.placeholder = cachedPh;
+      }
+    });
   } catch (err) {
     console.warn('In-page DOM translation warning:', err);
   } finally {
@@ -2232,91 +2296,114 @@ export const applyInPageDomTranslation = (targetLang: LanguageCode) => {
   }
 };
 
-const triggerGoogleCombo = (select: HTMLSelectElement, code: string, forceRescan: boolean) => {
-  const hasOption = Array.from(select.options).some((opt) => opt.value === code);
+const translateRemainingDomAsync = async (targetLang: LanguageCode) => {
+  if (typeof document === 'undefined' || !document.body || !targetLang || targetLang === 'en') return;
 
-  if (code === 'en') {
-    restoreGoogleBannerOriginal();
-    if (hasOption && select.value !== 'en') {
-      select.value = 'en';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }
+  if (isAsyncTranslating) {
+    asyncRescanQueued = true;
     return;
   }
 
-  if (!hasOption) return;
+  isAsyncTranslating = true;
+  try {
+    const textEntries: Array<{ node: Text; orig: string; clean: string }> = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node: Text | null;
+    while ((node = walker.nextNode() as Text)) {
+      if (!isEligibleTextNode(node)) continue;
+      if ((node as any).__agriTranslated !== undefined && node.nodeValue === (node as any).__agriTranslated) continue;
+      const orig = node.nodeValue || '';
+      const clean = orig.replace(/\s+/g, ' ').trim();
+      if (!needsDomTranslation(clean)) continue;
+      textEntries.push({ node, orig, clean });
+    }
 
-  if (googleTranslateRescanTimer) {
-    clearTimeout(googleTranslateRescanTimer);
-    googleTranslateRescanTimer = null;
-  }
+    const phEntries: Array<{ el: HTMLInputElement | HTMLTextAreaElement; orig: string; clean: string }> = [];
+    document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach((el) => {
+      const inp = el as HTMLInputElement | HTMLTextAreaElement;
+      if (inp.closest('.notranslate')) return;
+      if ((inp as any).__agriTrPlaceholder !== undefined && inp.placeholder === (inp as any).__agriTrPlaceholder) return;
+      const orig = inp.placeholder || '';
+      const clean = orig.replace(/\s+/g, ' ').trim();
+      if (!needsDomTranslation(clean)) return;
+      phEntries.push({ el: inp, orig, clean });
+    });
 
-  if (forceRescan && select.value === code) {
-    const enOption = Array.from(select.options).some((opt) => opt.value === 'en') ? 'en' : '';
-    select.value = enOption;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    googleTranslateRescanTimer = setTimeout(() => {
-      select.value = code;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }, 80);
-  } else if (select.value !== code) {
-    select.value = code;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const uniqueClean = Array.from(
+      new Set([...textEntries.map((e) => e.clean), ...phEntries.map((e) => e.clean)])
+    ).slice(0, 120);
+
+    if (uniqueClean.length === 0) return;
+
+    const translatedList = await translateTextsClient(uniqueClean, targetLang);
+    if (currentDesiredLanguage !== targetLang) return;
+
+    const map = new Map<string, string>();
+    uniqueClean.forEach((src, i) => {
+      const tr = translatedList[i];
+      if (tr && tr !== src) map.set(src, tr);
+    });
+
+    if (map.size === 0) return;
+
+    isDomTranslating = true;
+    try {
+      textEntries.forEach(({ node: txtNode, orig, clean }) => {
+        if (!txtNode.isConnected || txtNode.nodeValue !== orig) return;
+        const tr = map.get(clean);
+        if (!tr) return;
+        const lead = orig.match(/^\s*/)?.[0] || '';
+        const trail = orig.match(/\s*$/)?.[0] || '';
+        const nextVal = `${lead}${tr}${trail}`;
+        (txtNode as any).__agriOrig = orig;
+        (txtNode as any).__agriTranslated = nextVal;
+        txtNode.nodeValue = nextVal;
+      });
+
+      phEntries.forEach(({ el, orig, clean }) => {
+        if (!el.isConnected || el.placeholder !== orig) return;
+        const tr = map.get(clean);
+        if (!tr) return;
+        (el as any).__agriOrigPlaceholder = orig;
+        (el as any).__agriTrPlaceholder = tr;
+        el.placeholder = tr;
+      });
+    } finally {
+      isDomTranslating = false;
+    }
+  } finally {
+    isAsyncTranslating = false;
+    if (asyncRescanQueued && currentDesiredLanguage === targetLang) {
+      asyncRescanQueued = false;
+      setTimeout(() => translateRemainingDomAsync(targetLang), 80);
+    } else {
+      asyncRescanQueued = false;
+    }
   }
 };
 
-// Cross-browser helper to trigger immediate full-page DOM translation
-export const applyGoogleTranslation = (code: string, forceRescan: boolean = false) => {
+// Public helper called on language switch, route change, and dynamic UI renders
+export const applyGoogleTranslation = (code: string, _forceRescan: boolean = false) => {
   try {
-    if (googleTranslateRetryTimer) {
-      clearTimeout(googleTranslateRetryTimer);
-      googleTranslateRetryTimer = null;
+    const langCode = (code || 'en') as LanguageCode;
+    currentDesiredLanguage = langCode;
+    clearGoogTransCookies();
+
+    if (domRescanTimer) {
+      clearTimeout(domRescanTimer);
+      domRescanTimer = null;
     }
 
-    if (code === 'en') {
-      clearGoogTransCookies();
-      document.documentElement.lang = 'en';
-      applyInPageDomTranslation('en');
-      const select = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
-      if (select) {
-        triggerGoogleCombo(select, 'en', false);
-      } else {
-        restoreGoogleBannerOriginal();
-      }
-      return;
+    applyInPageDomTranslation(langCode);
+
+    if (langCode !== 'en') {
+      domRescanTimer = setTimeout(() => {
+        applyInPageDomTranslation(langCode);
+        translateRemainingDomAsync(langCode);
+      }, 45);
     }
-
-    setGoogTransCookies(code);
-
-    const select = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
-    if (select && select.options && select.options.length > 0) {
-      // Restore any temporary dictionary text mutations so Google Translate translates clean source text
-      applyInPageDomTranslation('en');
-      triggerGoogleCombo(select, code, forceRescan);
-      return;
-    }
-
-    // Fallback immediately while Google Translate script initializes
-    applyInPageDomTranslation(code as LanguageCode);
-
-    // Poll briefly until Google Translate widget mounts its <select class="goog-te-combo">
-    let attempts = 0;
-    const pollForWidget = () => {
-      attempts += 1;
-      const currentSaved = (localStorage.getItem('agrismart_lang') as LanguageCode) || code;
-      if (currentSaved !== code) return;
-
-      const delayedSelect = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
-      if (delayedSelect && delayedSelect.options && delayedSelect.options.length > 0) {
-        applyInPageDomTranslation('en');
-        triggerGoogleCombo(delayedSelect, code, false);
-      } else if (attempts < 12) {
-        googleTranslateRetryTimer = setTimeout(pollForWidget, 250);
-      }
-    };
-    googleTranslateRetryTimer = setTimeout(pollForWidget, 200);
   } catch (err) {
-    console.warn('Google translation trigger warning:', err);
+    console.warn('Live translation trigger warning:', err);
   }
 };
 
@@ -2350,25 +2437,26 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     langRef.current = language;
   }, [language]);
 
-  // Apply translation immediately AFTER React commits any language state change
+  // Apply full-page + placeholder translation immediately after React commits any language change
   useEffect(() => {
-    applyGoogleTranslation(language, false);
+    applyGoogleTranslation(language, true);
   }, [language]);
 
-  // Set up continuous DOM observer fallback for SPA nodes when Google Translate is not active
+  // Continuously translate newly mounted pages, modals, tabs, and async API results without page refresh
   useEffect(() => {
     if (typeof window === 'undefined' || typeof MutationObserver === 'undefined') return;
 
     let debounceTimer: any = null;
     const observer = new MutationObserver(() => {
-      if (language === 'en' || isDomTranslating) return;
-      const select = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
-      if (select && select.options && select.options.length > 0) return;
+      const activeLang = langRef.current;
+      if (activeLang === 'en' || isDomTranslating) return;
 
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        applyInPageDomTranslation(language);
-      }, 80);
+        if (langRef.current !== activeLang || isDomTranslating) return;
+        applyInPageDomTranslation(activeLang);
+        translateRemainingDomAsync(activeLang);
+      }, 150);
     });
 
     observer.observe(document.body, { childList: true, subtree: true, characterData: false });
@@ -2396,11 +2484,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     localStorage.setItem('agrismart_lang', code);
     localStorage.setItem('agrismart_user_language', code);
     langRef.current = code;
-    if (code === 'en') {
-      clearGoogTransCookies();
-    } else {
-      setGoogTransCookies(code);
-    }
+    currentDesiredLanguage = code;
+    clearGoogTransCookies();
     setLanguageState(code);
 
     // Persist to user profile in MongoDB if authenticated

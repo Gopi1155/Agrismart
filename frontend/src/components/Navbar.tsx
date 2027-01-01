@@ -79,7 +79,7 @@ const Navbar: React.FC = () => {
               </Link>
 
               {/* Language Switcher Dropdown */}
-              <div className="relative">
+              <div className="relative notranslate">
                 <button
                   onClick={() => setLangMenuOpen(!langMenuOpen)}
                   className="bg-white/5 hover:bg-white/10 border border-white/15 hover:border-amber-400/40 text-amber-300 text-xs font-bold px-3.5 py-2.5 rounded-full flex items-center space-x-2 transition shadow-md backdrop-blur-md cursor-pointer"
@@ -192,7 +192,7 @@ const Navbar: React.FC = () => {
                   const idx = codes.indexOf(language);
                   setLanguage(codes[(idx + 1) % codes.length]);
                 }}
-                className="p-2 bg-[#1E293B] text-[#F59E0B] font-black rounded-xl text-xs flex items-center space-x-1 border border-[#334155]"
+                className="notranslate p-2 bg-[#1E293B] text-[#F59E0B] font-black rounded-xl text-xs flex items-center space-x-1 border border-[#334155]"
               >
                 <Globe className="w-4 h-4" />
                 <span className="uppercase font-mono text-[10px]">{language}</span>
