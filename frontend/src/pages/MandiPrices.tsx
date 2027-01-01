@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MandiItem } from '../types';
-import { TrendingUp, TrendingDown, Search, Filter, RefreshCw, MapPin, Globe, ChevronDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, Search, Filter, RefreshCw, MapPin, Globe, ChevronDown, Sparkles } from 'lucide-react';
+import AgriPriceIntelligencePanel from '../components/AgriPriceIntelligencePanel';
 import {
   ALL_INDIA_STATES,
   getAllStates,
@@ -31,8 +33,12 @@ const CATEGORY_TABS = [
 const MandiPrices: React.FC = () => {
   const { language, setLanguage, t } = useLanguage();
   const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
 
   const [prices, setPrices] = useState<MandiItem[]>([]);
+  const [sellIntelCrop, setSellIntelCrop] = useState<string>('Tomato');
+  const [sellIntelTrigger, setSellIntelTrigger] = useState<number>(0);
+  const sellIntelRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [isGovLive, setIsGovLive] = useState<boolean>(true);
@@ -329,6 +335,23 @@ const MandiPrices: React.FC = () => {
         })}
       </div>
 
+      {/* AgriPrice AI – Smart Selling Intelligence Desk */}
+      <div ref={sellIntelRef}>
+        <AgriPriceIntelligencePanel
+          state={state}
+          district={district}
+          initialCrop={sellIntelCrop}
+          suggestedCrops={Array.from(new Set(prices.map((p) => p.commodity).filter(Boolean)))}
+          mode="mandi"
+          autoTriggerSignal={sellIntelTrigger}
+          onProceedToSell={(cName, recPrice, qty, unit) => {
+            navigate(
+              `/sell-crop?crop=${encodeURIComponent(cName)}&price=${encodeURIComponent(String(recPrice))}&qty=${encodeURIComponent(qty)}&unit=${encodeURIComponent(unit)}`
+            );
+          }}
+        />
+      </div>
+
       {/* Mandi Prices Table / Cards */}
       {loading ? (
         <div className="bg-white p-12 rounded-3xl border border-[#CBD5E1] text-center text-[#16A34A] font-bold text-sm animate-pulse space-y-2">
@@ -496,6 +519,19 @@ const MandiPrices: React.FC = () => {
                     </div>
                   </>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSellIntelCrop(item.commodity);
+                    setSellIntelTrigger((n) => n + 1);
+                    sellIntelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-black py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
+                  <span>AgriPrice AI: Evaluate Sell Decision</span>
+                </button>
 
               </div>
             );

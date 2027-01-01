@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLoginPrompt } from '../context/LoginPromptContext';
 import AgriSmartBanner from '../components/AgriSmartBanner';
+import AgriPriceIntelligencePanel from '../components/AgriPriceIntelligencePanel';
 import { CheckCircle2, AlertCircle, Upload, Camera, X } from 'lucide-react';
 
 import BackButton from '../components/BackButton';
@@ -17,12 +18,13 @@ const SellCrop: React.FC = () => {
   const { requireLogin } = useLoginPrompt();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [cropName, setCropName] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [unit, setUnit] = useState('Quintal');
+  const [cropName, setCropName] = useState(() => searchParams.get('crop') || '');
+  const [quantity, setQuantity] = useState(() => searchParams.get('qty') || '');
+  const [unit, setUnit] = useState(() => searchParams.get('unit') || 'Quintal');
   const [grade, setGrade] = useState('Grade A (Premium)');
-  const [expectedPrice, setExpectedPrice] = useState('');
+  const [expectedPrice, setExpectedPrice] = useState(() => searchParams.get('price') || '');
   const [harvestDate, setHarvestDate] = useState('');
   const [notes, setNotes] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -160,6 +162,23 @@ const SellCrop: React.FC = () => {
       </div>
 
       <AgriSmartBanner />
+
+      <AgriPriceIntelligencePanel
+        state={user?.state || 'Andhra Pradesh'}
+        district={user?.district || 'Guntur'}
+        initialCrop={cropName || 'Tomato'}
+        initialQuantity={quantity || '15'}
+        initialUnit={unit}
+        initialGrade={grade}
+        expectedPrice={expectedPrice}
+        suggestedCrops={['Tomato', 'Paddy', 'Red Chilli', 'Cotton', 'Onion']}
+        mode="sell"
+        onApplyRecommendedPrice={(pricePerQtl, cName) => {
+          if (!cropName.trim() && cName) setCropName(cName);
+          setUnit('Quintal');
+          setExpectedPrice(String(pricePerQtl));
+        }}
+      />
 
       <div className="bg-white rounded-3xl border border-agri-100 shadow-sm p-6 sm:p-8 space-y-6">
         
