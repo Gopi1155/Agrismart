@@ -7,6 +7,7 @@ import { RequestData } from '../types';
 import AgriSmartBanner from '../components/AgriSmartBanner';
 import BackButton from '../components/BackButton';
 import GuestLockedNotice from '../components/GuestLockedNotice';
+import LogisticsPoolBoard from '../components/LogisticsPoolBoard';
 import { Truck, CheckCircle2, MapPin } from 'lucide-react';
 
 const DeliveryPartnerPortal: React.FC = () => {
@@ -143,6 +144,12 @@ const DeliveryPartnerPortal: React.FC = () => {
           ))
         )}
       </div>
+
+      {isAuthenticated && (
+        <div className="pt-2">
+          <LogisticsPoolBoard mode="DRIVER" />
+        </div>
+      )}
     </div>
   );
 };

@@ -32,6 +32,8 @@ import Profile from './pages/Profile';
 import ContactUs from './pages/ContactUs';
 import AquacultureDashboard from './pages/AquacultureDashboard';
 import PrivacyPolicy from './pages/PrivacyPolicy';
+import LogisticsPooling from './pages/LogisticsPooling';
+import GovtSchemes from './pages/GovtSchemes';
 
 import ConsumerMarket from './pages/ConsumerMarket';
 import AgriShopPortal from './pages/AgriShopPortal';
@@ -138,6 +140,8 @@ const AppContent: React.FC = () => {
           <Route path="/disease-detection" element={<ProtectedRoute allowGuest><DiseaseDetection /></ProtectedRoute>} />
           <Route path="/predictive-analytics" element={<ProtectedRoute allowGuest><DiseaseDetection initialTab="predictive" /></ProtectedRoute>} />
           <Route path="/product-scanner" element={<ProtectedRoute allowGuest><ProductScanner /></ProtectedRoute>} />
+          <Route path="/logistics-pooling" element={<ProtectedRoute allowGuest allowedRoles={['FARMER', 'DELIVERY_PARTNER', 'AQUACULTURE_PROVIDER', 'AQUACULTURE']}><LogisticsPooling /></ProtectedRoute>} />
+          <Route path="/govt-schemes" element={<ProtectedRoute allowGuest allowedRoles={['FARMER', 'AQUACULTURE_PROVIDER', 'AQUACULTURE', 'EQUIPMENT_PROVIDER', 'SERVICE_PROVIDER']}><GovtSchemes /></ProtectedRoute>} />
           <Route path="/aquaculture" element={<ProtectedRoute allowGuest allowedRoles={['AQUACULTURE_PROVIDER', 'AQUACULTURE']}><AquacultureDashboard /></ProtectedRoute>} />
 
           {/* Private User Data Routes (Strictly Login-Only) */}

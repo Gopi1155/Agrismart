@@ -23,7 +23,9 @@ import {
   Send,
   Headphones,
   CheckCircle2,
-  ScanLine
+  ScanLine,
+  Truck,
+  Landmark
 } from 'lucide-react';
 
 const WEATHER_UI: Record<
@@ -450,6 +452,47 @@ const FarmerDashboard: React.FC = () => {
             <ScanLine className="w-6 h-6" />
           </div>
           <span className="text-xs font-black text-[#101828] group-hover:text-amber-700">{t('product_scanner')}</span>
+        </Link>
+      </div>
+
+      {/* Shared Logistics Pooling & Govt Schemes / PMFBY Quick Access */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Link
+          to="/logistics-pooling"
+          className="bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-sm hover:border-[#16A34A] hover:shadow-md transition flex items-center justify-between gap-3 group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-[#16A34A] flex items-center justify-center shrink-0">
+              <Truck className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-[#101828] block group-hover:text-[#16A34A]">
+                Shared Mandi Logistics &amp; Freight Splitter
+              </span>
+              <span className="text-[11px] text-[#64748B]">
+                Share APMC pickup trips with nearby mandal farmers &amp; track delivery milestones
+              </span>
+            </div>
+          </div>
+        </Link>
+
+        <Link
+          to="/govt-schemes"
+          className="bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-sm hover:border-amber-500 hover:shadow-md transition flex items-center justify-between gap-3 group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <Landmark className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-[#101828] block group-hover:text-amber-700">
+                Govt Schemes, Subsidies &amp; PMFBY Insurance Advisor
+              </span>
+              <span className="text-[11px] text-[#64748B]">
+                Check PM-KISAN, Solar Pump, Drone Grants &amp; PMFBY premium + document checklist
+              </span>
+            </div>
+          </div>
         </Link>
       </div>
 

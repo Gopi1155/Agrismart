@@ -185,6 +185,8 @@ const aiRoutes = require('./routes/aiRoutes');
 const districtServiceRoutes = require('./routes/districtServiceRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const whatsappRoutes = require('./routes/whatsappRoutes');
+const logisticsPoolRoutes = require('./routes/logisticsPoolRoutes');
+const schemesRoutes = require('./routes/schemesRoutes');
 const { startDailyMandiScheduler } = require('./utils/whatsappService');
 
 // Health Check API
@@ -213,6 +215,8 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/district-services', districtServiceRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
+app.use('/api/logistics-pools', logisticsPoolRoutes);
+app.use('/api/schemes', schemesRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {

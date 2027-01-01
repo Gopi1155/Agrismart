@@ -21,7 +21,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Menu,
-  X
+  X,
+  Landmark
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, LanguageCode } from '../context/LanguageContext';
@@ -119,6 +120,7 @@ const RoleSidebar: React.FC = () => {
           { to: '/equipment-provider-portal', label: t('dashboard') || 'Dashboard', icon: LayoutDashboard, section: 'main' },
           { to: '/equipment', label: t('equipment') || 'Equipment Fleet', icon: Tractor, section: 'main' },
           { to: '/services', label: t('services') || 'Farm Services', icon: Wrench, section: 'main' },
+          { to: '/govt-schemes', label: 'Govt Subsidies & SMAM', icon: Landmark, section: 'main' },
           { to: '/mandi-prices', label: t('mandi_prices') || 'Mandi Prices', icon: TrendingUp, section: 'main' },
           ...commonBottom
         ];
@@ -126,6 +128,7 @@ const RoleSidebar: React.FC = () => {
         return [
           { to: '/service-provider-portal', label: t('dashboard') || 'Dashboard', icon: LayoutDashboard, section: 'main' },
           { to: '/services', label: t('services') || 'Services Catalog', icon: Wrench, section: 'main' },
+          { to: '/govt-schemes', label: 'Drone & Govt Grants', icon: Landmark, section: 'main' },
           { to: '/disease-detection', label: t('disease_detect') || 'Disease Detection', icon: Bug, section: 'main' },
           { to: '/predictive-analytics', label: t('predictive_analytics') || 'Yield & Risk Forecast', icon: Activity, section: 'main' },
           ...commonBottom
@@ -133,6 +136,7 @@ const RoleSidebar: React.FC = () => {
       case 'DELIVERY_PARTNER':
         return [
           { to: '/delivery-partner-portal', label: t('dashboard') || 'Dashboard', icon: Truck, section: 'main' },
+          { to: '/logistics-pooling', label: 'Shared Mandi Pools', icon: Truck, section: 'main' },
           { to: '/mandi-prices', label: extra.districtHubs, icon: TrendingUp, section: 'main' },
           ...commonBottom
         ];
@@ -141,6 +145,8 @@ const RoleSidebar: React.FC = () => {
         return [
           { to: '/aquaculture', label: t('dashboard') || 'Dashboard', icon: Fish, section: 'main' },
           { to: '/mandi-prices', label: extra.fishMandi, icon: TrendingUp, section: 'main' },
+          { to: '/logistics-pooling', label: 'Logistics Pooling', icon: Truck, section: 'main' },
+          { to: '/govt-schemes', label: 'PMMSY & Aqua Subsidies', icon: Landmark, section: 'main' },
           { to: '/equipment', label: extra.aeratorsEquip, icon: Tractor, section: 'main' },
           { to: '/services', label: extra.pondServices, icon: Wrench, section: 'main' },
           { to: '/product-scanner', label: t('product_scanner') || 'Feed & Product Scan', icon: QrCode, section: 'main' },
@@ -153,6 +159,8 @@ const RoleSidebar: React.FC = () => {
           { to: '/mandi-prices', label: t('mandi_prices') || 'Mandi Prices', icon: TrendingUp, section: 'main' },
           { to: '/fertilizers', label: t('fertilizers') || 'Fertilizers', icon: FlaskConical, section: 'main' },
           { to: '/sell-crop', label: t('sell_crop') || 'Sell Harvest', icon: Sprout, section: 'main' },
+          { to: '/logistics-pooling', label: 'Logistics Pooling', icon: Truck, section: 'main' },
+          { to: '/govt-schemes', label: 'Govt Schemes & PMFBY', icon: Landmark, section: 'main' },
           { to: '/equipment', label: t('equipment') || 'Equipment', icon: Tractor, section: 'main' },
           { to: '/services', label: t('services') || 'Services', icon: Wrench, section: 'main' },
           { to: '/crop-recommendation', label: t('crop_recommendation') || 'Crop Suitability', icon: Sprout, section: 'main' },
