@@ -1,9 +1,9 @@
 // Govt Schemes, Subsidies & Crop Insurance (PMFBY / PM-KISAN / PM-KUSUM / PMMSY) Advisor
 const axios = require('axios');
 const { callGeminiAi, resolveAiApiKeys } = require('./aiController');
+const { getCachedValue, setCachedValue } = require('../utils/dbCache');
 
-// 15-minute cache for data.gov.in / myScheme live responses
-const liveSchemesCache = new Map();
+// 15-minute L1 memory + L2 MongoDB TTL cache for data.gov.in / myScheme / AI live responses
 const LIVE_SCHEMES_TTL_MS = 15 * 60 * 1000;
 
 const SCHEMES_CATALOG = [
@@ -256,10 +256,12 @@ const fetchDataGovSchemes = async () => {
     ? rawUrl
     : `https://api.data.gov.in/resource/${encodeURIComponent(resourceId)}?format=json&api-key=${encodeURIComponent(apiKey)}&limit=40`;
 
-  const cacheKey = `datagov::${targetUrl}`;
-  const cached = liveSchemesCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.records;
+  // Never persist the raw API key inside the MongoDB cache key
+  const safeSourceKey = rawUrl ? rawUrl.replace(/([?&]api-key=)[^&]+/i, '$1***') : resourceId;
+  const cacheKey = `schemes::datagov::${safeSourceKey}`;
+  const cached = await getCachedValue(cacheKey);
+  if (cached && Array.isArray(cached.value)) {
+    return cached.value;
   }
 
   try {
@@ -323,7 +325,7 @@ const fetchDataGovSchemes = async () => {
       })
       .filter(Boolean);
 
-    liveSchemesCache.set(cacheKey, { expiresAt: Date.now() + LIVE_SCHEMES_TTL_MS, records: mapped });
+    await setCachedValue(cacheKey, mapped, LIVE_SCHEMES_TTL_MS, 'schemes');
     return mapped;
   } catch (err) {
     console.warn('⚠️ data.gov.in schemes fetch warning:', err.message);
@@ -338,10 +340,10 @@ const fetchMySchemeApi = async ({ state, query }) => {
   const clientId = (process.env.MYSCHEME_CLIENT_ID || '').trim();
   if (!apiKey || !apiUrl) return [];
 
-  const cacheKey = `myscheme::${state}::${query}`;
-  const cached = liveSchemesCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.records;
+  const cacheKey = `schemes::myscheme::${state}::${query}`;
+  const cached = await getCachedValue(cacheKey);
+  if (cached && Array.isArray(cached.value)) {
+    return cached.value;
   }
 
   try {
@@ -372,7 +374,7 @@ const fetchMySchemeApi = async ({ state, query }) => {
       stepsToApply: ['Apply online via myscheme.gov.in using Aadhaar authentication.'],
       dataSourceTag: 'LIVE_MYSCHEME_API'
     }));
-    liveSchemesCache.set(cacheKey, { expiresAt: Date.now() + LIVE_SCHEMES_TTL_MS, records: mapped });
+    await setCachedValue(cacheKey, mapped, LIVE_SCHEMES_TTL_MS, 'schemes');
     return mapped;
   } catch (err) {
     console.warn('⚠️ myScheme API fetch warning:', err.message);
@@ -383,10 +385,10 @@ const fetchMySchemeApi = async ({ state, query }) => {
 // Optional Live Feed #3: Gemini AI State/District Scheme Advisor (when AI_API_KEY_GOVT_SCHEMES or AI_API_KEY is configured)
 const fetchGeminiLiveSchemes = async ({ role, state, district, acres, crop, category }) => {
   if (resolveAiApiKeys('AI_API_KEY_GOVT_SCHEMES').length === 0) return [];
-  const cacheKey = `gemini::${role}::${state}::${district}::${crop}::${category}`;
-  const cached = liveSchemesCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.records;
+  const cacheKey = `schemes::gemini::${role}::${state}::${district}::${crop}::${category}`;
+  const cached = await getCachedValue(cacheKey);
+  if (cached && Array.isArray(cached.value)) {
+    return cached.value;
   }
 
   const prompt = `You are an Indian Ministry of Agriculture & State Agricultural Subsidy Advisor.
@@ -443,7 +445,7 @@ Return strictly valid JSON:
       stepsToApply: Array.isArray(s.stepsToApply) && s.stepsToApply.length > 0 ? s.stepsToApply : ['Apply through your District Agriculture / Fisheries office.'],
       dataSourceTag: 'LIVE_GEMINI_SCHEMES_AI'
     }));
-    liveSchemesCache.set(cacheKey, { expiresAt: Date.now() + LIVE_SCHEMES_TTL_MS, records: mapped });
+    await setCachedValue(cacheKey, mapped, LIVE_SCHEMES_TTL_MS, 'schemes');
     return mapped;
   } catch {
     return [];

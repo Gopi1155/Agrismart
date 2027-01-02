@@ -1,9 +1,9 @@
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
+const { getCachedValue, setCachedValue } = require('../utils/dbCache');
 
-// In-memory cache for Live Government Mandi APMC feed (15-min TTL) to minimize external API hits
-const mandiMemoryCache = new Map();
+// L1 memory + L2 MongoDB cache for Live Government Mandi APMC feed (15-min TTL) to minimize external API hits
 const MANDI_CACHE_TTL_MS = 15 * 60 * 1000;
 
 const CACHE_FILE_PATH = path.join(__dirname, '../data/live_mandi_cache.json');
@@ -299,10 +299,10 @@ const fetchGovernmentAPMCData = async (state, district, crop, category, requeste
   const effectiveState = isAllIndia ? 'Overall India' : state.trim();
   const effectiveDistrict = isAllDistricts ? (isAllIndia ? 'National Mandi Hub' : 'State APMC Hub') : district.trim();
 
-  const cacheKey = `${isAllIndia ? 'all_india' : state || ''}_${isAllDistricts ? 'all_districts' : district || ''}_${crop || ''}_${category || ''}_${reqDate}`.toLowerCase();
-  const cached = mandiMemoryCache.get(cacheKey);
-  if (cached && (Date.now() - cached.timestamp < MANDI_CACHE_TTL_MS)) {
-    return cached.data;
+  const cacheKey = `mandi::${isAllIndia ? 'all_india' : state || ''}_${isAllDistricts ? 'all_districts' : district || ''}_${crop || ''}_${category || ''}_${reqDate}`.toLowerCase();
+  const cached = await getCachedValue(cacheKey);
+  if (cached && cached.value) {
+    return cached.value;
   }
 
   // 1. Fetch available spot records from disk cache
@@ -388,7 +388,7 @@ const fetchGovernmentAPMCData = async (state, district, crop, category, requeste
     note
   };
 
-  mandiMemoryCache.set(cacheKey, { timestamp: Date.now(), data: payload });
+  await setCachedValue(cacheKey, payload, MANDI_CACHE_TTL_MS, 'mandi');
   return payload;
 };
 

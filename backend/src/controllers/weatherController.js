@@ -1,7 +1,7 @@
 const axios = require('axios');
+const { getCachedValue, setCachedValue } = require('../utils/dbCache');
 
-// In-memory cache for Live Weather (10-min TTL) to prevent API rate limits
-const weatherMemoryCache = new Map();
+// L1 memory + L2 MongoDB cache for Live Weather (10-min TTL) to prevent API rate limits
 const WEATHER_CACHE_TTL_MS = 10 * 60 * 1000;
 
 // Dynamic Agronomic Advisory generated from actual live meteorological telemetry
@@ -45,18 +45,18 @@ exports.getWeather = async (req, res) => {
     const hasCoords = lat !== undefined && lon !== undefined && lat !== '' && lon !== '';
     const targetDistrict = (district || 'Guntur').trim();
     const cacheKey = hasCoords
-      ? `coords_${Number(lat).toFixed(2)}_${Number(lon).toFixed(2)}`
-      : `${targetDistrict.toLowerCase()}_${(state || '').toLowerCase()}`;
+      ? `weather::coords_${Number(lat).toFixed(2)}_${Number(lon).toFixed(2)}`
+      : `weather::${targetDistrict.toLowerCase()}_${(state || '').toLowerCase()}`;
 
-    // Return cached live weather if fresh (<10 min)
-    const cached = weatherMemoryCache.get(cacheKey);
-    if (cached && (Date.now() - cached.timestamp < WEATHER_CACHE_TTL_MS)) {
+    // Return cached live weather if fresh (<10 min) from L1 memory or L2 MongoDB
+    const cached = await getCachedValue(cacheKey);
+    if (cached && cached.value) {
       return res.json({
         success: true,
-        district: cached.data.stationName || targetDistrict,
-        source: 'OPENWEATHERMAP_LIVE_CACHE',
+        district: cached.value.stationName || targetDistrict,
+        source: cached.layer === 'L2_MONGODB' ? 'OPENWEATHERMAP_DB_CACHE' : 'OPENWEATHERMAP_LIVE_CACHE',
         isLiveExternal: true,
-        weather: cached.data
+        weather: cached.value
       });
     }
 
@@ -136,7 +136,7 @@ exports.getWeather = async (req, res) => {
       lastUpdated: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
     };
 
-    weatherMemoryCache.set(cacheKey, { timestamp: Date.now(), data: weatherData });
+    await setCachedValue(cacheKey, weatherData, WEATHER_CACHE_TTL_MS, 'weather');
 
     return res.json({
       success: true,
